@@ -138,7 +138,7 @@ class EpisodeBuffer(list):
                 camera_rule='selected consumer frame IDs; legacy fallback by capture timestamp'))
             self.stream.stop_episode(retained=False, outputs={}, incomplete=incomplete, timeout=30.)
             manifest = json.loads((self.data_dir / 'manifest.json').read_text())
-            self.alignment_ok = manifest.get('alignable') is not False
+            self.alignment_ok = manifest.get('alignable') is True
         finally:
             self.finished = True
             self.stream.close()

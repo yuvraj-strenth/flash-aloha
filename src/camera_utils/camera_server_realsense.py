@@ -174,17 +174,18 @@ def start_recording_writer(stream_name, width, height, fps):
     return writer
 
 
-def publish_captured_frame(buffer, writer, frame, frame_number, stamp):
+def publish_captured_frame(buffer, writer, frame, frame_number, stamp, *, driver_sequence=None):
     """Write one BGR frame, then hand that same frame and monotonic stamp to the logger.
 
     ``monotonic_capture_time`` already rejected any stamp that is not on CLOCK_MONOTONIC.
     The logger records that fact as the monotonic clock flag. Alignment refuses a row
-    whose flag was never written.
+    whose flag was never written. ``driver_sequence`` is the sensor frame number.
     """
     buffer.write_frame(frame, frame_number, stamp)
     writer.submit_frame(
         frame, stamp, frame_number, time.monotonic(), raw_timestamp=stamp,
-        buffer_flags=MONOTONIC_CLOCK_FLAGS, driver_sequence=int(frame_number))
+        buffer_flags=MONOTONIC_CLOCK_FLAGS,
+        driver_sequence=int(frame_number if driver_sequence is None else driver_sequence))
 
 
 def _enable_global_time(profile, rs):
@@ -330,7 +331,9 @@ def _publish_loop(spec, width, height, fps, stop):
             if frame.shape != (height, width, 3):
                 raise RuntimeError(
                     f"{spec['role']} frame is {frame.shape}, expected {(height, width, 3)}")
-            publish_captured_frame(buffer, writer, frame, frame_number, stamp)
+            publish_captured_frame(
+                buffer, writer, frame, frame_number, stamp,
+                driver_sequence=int(color.get_frame_number()))
             frame_number += 1
     finally:
         try:

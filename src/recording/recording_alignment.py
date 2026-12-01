@@ -45,6 +45,15 @@ def audit_episode_data(directory, *, limits=None):
         errors.append('Invalid/empty retained robot indices')
         retained = np.array([], dtype=int)
     t, continuity = t[retained], continuity[retained]
+    if len(retained):
+        try:
+            qpos = np.asarray(control['qpos'])[retained]
+            qvel = np.asarray(control['qvel'])[retained]
+        except (KeyError, IndexError) as exc:
+            errors.append(f'Missing joint samples: {exc}')
+        else:
+            if qpos.shape != qvel.shape or not np.isfinite(qpos).all() or not np.isfinite(qvel).all():
+                errors.append('Joint position and velocity must be finite and the same shape')
     selected = {'capture': [], 'available': []}
     has_references = 'camera_observation' in control
     version = manifest.get('capture_contract_version')
@@ -136,3 +145,18 @@ def audit_episode_data(directory, *, limits=None):
     return dict(schema_version=1, alignable=not errors, limits=asdict(limits),
                 alignment_rule='selected_consumer_frame_ids' if has_references else 'legacy_timestamp_matching',
                 retained_robot_samples=len(t), cameras=cameras, cross_camera=skew, errors=errors)
+
+
+def apply_save_gate(manifest, report):
+    """Keep an episode only when the joint and camera audit passed.
+
+    A failed audit stays on disk for diagnosis and is not a saved take.
+    """
+    manifest['alignment_report'] = 'alignment_report.json'
+    manifest['alignable'] = bool(report['alignable'])
+    manifest['quality_errors'] = list(report.get('errors') or [])
+    if not report['alignable']:
+        manifest['complete'] = False
+        manifest['retained'] = False
+        manifest['state'] = 'incomplete'
+    return manifest

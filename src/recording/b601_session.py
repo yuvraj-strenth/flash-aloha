@@ -124,7 +124,9 @@ def collect_session(hardware, dt, read_key, record, delete):
             hardware.submit_target(hardware.read_state()['qpos'], interval_s=dt)
             command = collect_command(read_key(dt))
             if command == 's':
-                last = record()
+                episode = record()
+                if episode is not None:
+                    last = episode
             elif command == 'd':
                 if last is None:
                     delete(None)

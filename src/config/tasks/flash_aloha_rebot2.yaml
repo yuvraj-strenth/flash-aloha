@@ -1,0 +1,37 @@
+schema_version: 1
+camera_settings: {}
+training:
+  observations:
+  - qpos
+  outputs:
+  - action
+  state_dim: 7
+  action_dim: 7
+task:
+  name: flash_aloha_rebot2
+control_freq: 100
+data:
+  directory: /home/thor/flash-aloha/data/flash_aloha_rebot2
+robot:
+  type: b601
+  arms:
+    left:
+      model: B601_DM
+      serial_port: /dev/ttyACM0
+      hardware_yaml: /home/thor/flash-aloha/src/config/hardware/b601_dm.yaml
+      home_qpos:
+      - 0.0
+      - -1.0
+      - -1.2
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      command_timeout_s: 1.0
+      max_feedback_age_s: 0.1
+cameras:
+  names:
+  - video_overhead
+  - video_left
+collection:
+  max_duration_seconds: 15

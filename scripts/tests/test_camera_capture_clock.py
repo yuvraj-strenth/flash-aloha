@@ -86,6 +86,22 @@ def episode_data(path, *, right_delay=.002, continuity=False):
     return path
 
 
+def test_audit_rejects_a_nonfinite_joint_before_the_episode_can_be_saved(tmp_path):
+    from recording.recording_alignment import apply_save_gate
+    episode_data(tmp_path)
+    group = zarr.open_group(str(tmp_path / 'control.zarr'), mode='a')
+    positions = np.array(group['qpos'])
+    positions[0, 0] = np.nan
+    group['qpos'][:] = positions
+    report = audit_episode_data(tmp_path)
+    assert not report['alignable']
+    assert any('Joint position' in error for error in report['errors'])
+    manifest = apply_save_gate(dict(complete=True, retained=True, state='complete'), report)
+    assert manifest['retained'] is False
+    assert manifest['complete'] is False
+    assert manifest['quality_errors']
+
+
 def test_audit_and_converter_use_capture_clock_despite_synthetic_offset(tmp_path):
     episode_data(tmp_path)
     report = audit_episode_data(tmp_path)

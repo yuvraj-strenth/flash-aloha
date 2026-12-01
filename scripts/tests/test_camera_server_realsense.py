@@ -7,7 +7,7 @@ import pytest
 from camera_utils.camera_server_realsense import (
     HostClockAlignment, color_capture_size, load_cam_config, logger_endpoint_port,
     monotonic_capture_time, publish_captured_frame, serial_for_camera)
-from camera_utils.camera_timing import MONOTONIC_CLOCK_FLAGS, CameraTimingError
+from camera_utils.camera_timing import MONOTONIC_CLOCK_FLAGS, CameraTimingError, driver_timestamp
 
 
 def test_config_maps_top_and_wrist_to_the_existing_stream_names(tmp_path):
@@ -98,3 +98,4 @@ def test_published_frame_is_submitted_with_the_shared_memory_stamp():
     assert raw_timestamp == 12.5
     assert kwargs['buffer_flags'] == MONOTONIC_CLOCK_FLAGS
     assert kwargs['driver_sequence'] == 7
+    assert driver_timestamp(raw_timestamp, kwargs['buffer_flags']) == 12.5

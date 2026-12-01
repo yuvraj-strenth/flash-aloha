@@ -31,6 +31,7 @@ import numpy as np
 from getkey import getkey
 from tqdm import tqdm
 
+from camera_utils.camera_timing import CameraTimingError
 from contracts import standard_capture
 from utils.hardware_utils import configure_collection_gains
 from recording.recording_utils import save_recording_rate
@@ -1082,6 +1083,12 @@ class ReplayRecording:
         self.samples: EpisodeBuffer | None = None
 
     def start(self) -> None:
+        try:
+            standard_capture.require_recording_preflight(
+                lambda: read_robot_state(self.backend), self.ctx.camera_names)
+        except CameraTimingError as exc:
+            print(f"[Quality] Recording did not start. {exc}")
+            raise
         self.samples = EpisodeBuffer(camera_names=self.ctx.camera_names, fps=self.ctx.fps,
                                      jpeg_quality=int(self.args.jpeg_quality),
                                      directory=self.ctx.dataset_dir, is_double_arm=self.ctx.double_arm)
@@ -1125,10 +1132,13 @@ def record_replay_episode(ctx: RunContext, backend: Any, source: str, args: argp
     print(f"[Replay] Recording a replay of {Path(source).name} at kp x{kp_scale:g}, kd x{kd_scale:g} "
           "('r' at the next-episode prompt changes these)")
     recording = ReplayRecording(ctx, backend, args)
-    result = replay_take(
-        backend, actions, camera, reference, label=str(source), gain_scales=(kp_scale, kd_scale),
-        poll_keys=lambda: [key for key in (read_key_nonblocking(),) if key],
-        live_frame=lambda name: _camera_global(name), record=recording)
+    try:
+        result = replay_take(
+            backend, actions, camera, reference, label=str(source), gain_scales=(kp_scale, kd_scale),
+            poll_keys=lambda: [key for key in (read_key_nonblocking(),) if key],
+            live_frame=lambda name: _camera_global(name), record=recording)
+    except CameraTimingError:
+        return False
     if result == "quit":
         return True
     if result != "completed":
@@ -1136,6 +1146,8 @@ def record_replay_episode(ctx: RunContext, backend: Any, source: str, args: argp
             print("[Replay] Replay stopped; its recording is not saved")
         return False
     samples = recording.samples
+    if not episode_alignment_allows_save(samples):
+        return False
     if not prompt_accept_episode(backend=backend, samples=samples):
         print("[Discarded] Replay recording not saved")
         return False
@@ -1166,6 +1178,23 @@ def record_replay_episode(ctx: RunContext, backend: Any, source: str, args: argp
         jpeg_quality=int(args.jpeg_quality),
     )
     print(f"[Saved] {dataset_path} (replay of {Path(source).name})")
+    return False
+
+
+def episode_alignment_allows_save(samples) -> bool:
+    """A take is saved only after its joint samples and camera frames pass the audit."""
+    if getattr(samples, 'alignment_ok', False):
+        return True
+    detail = 'Joint and camera alignment failed.'
+    directory = getattr(samples, 'data_dir', None)
+    if directory is not None:
+        import json
+        path = Path(directory) / 'alignment_report.json'
+        if path.is_file():
+            errors = json.loads(path.read_text()).get('errors') or []
+            if errors:
+                detail = '; '.join(str(error) for error in errors)
+    print(f"[Quality] Episode was not saved. {detail}")
     return False
 
 
@@ -1207,6 +1236,12 @@ def capture_one_episode(
     events = EpisodeEvents()
     dt = 1.0 / ctx.fps
     if not prompt_for_episode_start(args, events, backend, dt):
+        return False
+    try:
+        standard_capture.require_recording_preflight(
+            lambda: read_robot_state(backend), ctx.camera_names)
+    except CameraTimingError as exc:
+        print(f"[Quality] Recording did not start. {exc}")
         return False
 
     samples = EpisodeBuffer(camera_names=ctx.camera_names, fps=ctx.fps,
@@ -1261,6 +1296,8 @@ def capture_one_episode(
 
     backend.hold_after_recording()
     samples.finish()
+    if not episode_alignment_allows_save(samples):
+        return False
     if not prompt_accept_episode(backend=backend, samples=samples):
         return False
     if len(samples) < 2:

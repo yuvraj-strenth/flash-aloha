@@ -6,6 +6,8 @@ capture, execution timing and recording lifecycle through shared contracts.
 import argparse
 from contextlib import ExitStack
 import importlib
+import json
+from pathlib import Path
 import time
 import sys
 import uuid
@@ -56,6 +58,8 @@ def record_targets(task, provider, *, recorder_factory=None, camera_target=None)
                       'camera_settings': snapshot_camera_settings(names)})
         cleanup.callback(hardware.close)
         hardware.connect()
+        from contracts.standard_capture import require_recording_preflight
+        require_recording_preflight(hardware.read_state, names)
         recorder.start_episode(request, timeout=15)
         try:
             # Any failure, including Ctrl+C: damping until 'h', then home.
@@ -72,9 +76,16 @@ def record_targets(task, provider, *, recorder_factory=None, camera_target=None)
         finally:
             hardware.close()
             if recorder.active_session_id:
-                recorder.stop_episode(retained=True, outputs={'rollout': {
+                manifest_path = recorder.stop_episode(retained=True, outputs={'rollout': {
                     'requested': True, 'decision': 'success'}},
                     incomplete=sys.exc_info()[0] is not None)
+                if manifest_path and sys.exc_info()[0] is None:
+                    saved = json.loads(Path(manifest_path).read_text())
+                    if saved.get('alignable') is not True or saved.get('retained') is not True:
+                        from camera_utils.camera_timing import CameraTimingError
+                        reason = '; '.join(saved.get('quality_errors') or [])
+                        raise CameraTimingError(
+                            f'Recording was not saved. {reason or "Joint and camera alignment failed."}')
 
 
 def main():

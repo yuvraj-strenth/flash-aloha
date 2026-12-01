@@ -1,0 +1,11 @@
+# For the default RS MIT arm mode.
+version: 1
+joints:
+  joint1:
+    MIT:
+      kp: 50.0
+      kd: 3.0
+  gripper:
+    MIT:
+      kp: 50.0
+      kd: 4.0

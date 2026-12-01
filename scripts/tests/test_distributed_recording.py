@@ -415,6 +415,113 @@ class DistributedRecorderFacadeTest(unittest.TestCase):
                 coordinator.join(timeout=2.0)
                 self.assertFalse(coordinator.is_alive())
 
+    def test_early_stop_is_complete_and_does_not_cache_joint_rows_into_the_next_episode(self):
+        class FakeBarrier:
+            def __init__(self, *_args, **_kwargs):
+                pass
+
+            def wait_until_connected(self, _timeout):
+                pass
+
+            def command(self, *_args, **_kwargs):
+                return {}
+
+            def assert_healthy(self):
+                pass
+
+        def wait_for_ack(events, command_id):
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline:
+                event = events.get(timeout=0.1)
+                if event.get("command_id") == command_id:
+                    return event
+            raise AssertionError(f"missing recorder ack {command_id}")
+
+        def request(session_id):
+            return {
+                "session_id": session_id,
+                "data_dir": directory,
+                "camera_names": [],
+                "record_rollout": True,
+                "record_dagger": False,
+                "rollout_dir": directory,
+                "rollout_task_name": "test",
+                "dagger_dir": "",
+                "dagger_task_name": "",
+                "dagger_camera_names": [],
+                "is_double_arm": False,
+                "fps": 15.0,
+            }
+
+        def sample(index, joint):
+            return {
+                "timestamp": index / 15.0,
+                "qpos": np.asarray([joint, joint]),
+                "qvel": np.asarray([0.0, 0.0]),
+                "commanded_action": np.asarray([joint, joint]),
+            }
+
+        with tempfile.TemporaryDirectory() as directory:
+            controls = queue.Queue()
+            commands = queue.Queue()
+            events = queue.Queue()
+            config = {
+                "camera_names": [],
+                "camera_logger_endpoint_base": 55551,
+                "status_timeout": 0.5,
+                "warmup_timeout": 0.5,
+                "warmup_frames": 1,
+            }
+            with mock.patch.object(distributed_recording, "CameraBarrierClient", FakeBarrier):
+                coordinator = threading.Thread(
+                    target=distributed_recording._coordinator_main,
+                    args=(config, controls, commands, events),
+                    daemon=True,
+                )
+                coordinator.start()
+                commands.put({"type": "start", "command_id": "start-a", "request": request("episode-a")})
+                wait_for_ack(events, "start-a")
+                for index, joint in enumerate((0.1, 0.2)):
+                    controls.put(sample(index + 1, joint))
+                commands.put({
+                    "type": "stop",
+                    "command_id": "stop-a",
+                    "retained": True,
+                    "incomplete": False,
+                    "expected_sample_count": 2,
+                    "outputs": {"rollout": {"requested": True, "decision": "success"}},
+                })
+                stop_ack = wait_for_ack(events, "stop-a")
+                self.assertEqual(stop_ack["state"], "complete")
+                self.assertEqual(stop_ack["sample_count"], 2)
+                manifest = json.loads((Path(directory) / "episode-a" / "manifest.json").read_text())
+                self.assertTrue(manifest["complete"])
+                self.assertEqual(manifest["state"], "complete")
+                self.assertEqual(manifest["outputs"]["rollout"]["decision"], "success")
+                saved = zarr.open_group(str(Path(directory) / "episode-a" / "control.zarr"), mode="r")
+                self.assertEqual(saved["qpos"].shape[0], 2)
+                # A joint row that shows up after the take was finalized.
+                controls.put(sample(3, 9.9))
+
+                commands.put({"type": "start", "command_id": "start-b", "request": request("episode-b")})
+                wait_for_ack(events, "start-b")
+                controls.put(sample(1, 0.4))
+                commands.put({
+                    "type": "stop",
+                    "command_id": "stop-b",
+                    "retained": True,
+                    "incomplete": False,
+                    "expected_sample_count": 1,
+                    "outputs": {"rollout": {"requested": True, "decision": "failure"}},
+                })
+                wait_for_ack(events, "stop-b")
+                nxt = zarr.open_group(str(Path(directory) / "episode-b" / "control.zarr"), mode="r")
+                self.assertEqual(nxt["qpos"].shape[0], 1)
+                self.assertAlmostEqual(float(nxt["qpos"][0, 0]), 0.4)
+                commands.put({"type": "shutdown"})
+                coordinator.join(timeout=2.0)
+                self.assertFalse(coordinator.is_alive())
+
     def test_check_health_raises_fatal_event_when_coordinator_exits_zero(self):
         recorder = object.__new__(DistributedRecorder)
         recorder.event_queue = queue.Queue()

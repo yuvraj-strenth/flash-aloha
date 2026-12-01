@@ -1,0 +1,25 @@
+
+# Python bytecode cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+
+# Python virtual environment
+# .venv/
+
+# # VS Code
+.vscode/
+
+# # Python version
+# .python-version
+
+# # UV lock file
+# uv.lock
+
+# # pyproject.toml (local overrides)
+# pyproject.toml
+
+

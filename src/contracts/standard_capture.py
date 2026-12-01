@@ -45,6 +45,16 @@ class CapturedObservation:
                     qpos=self.qpos, qvel=self.qvel, camera_observation=self.camera_observation)
 
 
+def require_recording_preflight(read_state: Callable, camera_names, **kwargs):
+    """Refuse to start a take unless one live sample is fresh and aligned.
+
+    The observation is not recorded. It uses the same capture rules as every
+    later sample: finite joint position and velocity, camera frames inside the
+    age limit, and the joint read inside the same window as those frames.
+    """
+    return capture_observation(read_state, camera_names, include_images=False, **kwargs)
+
+
 def capture_observation(read_state: Callable, camera_names, *, include_images=False,
                         clock=None, snapshot_provider=None):
     """Read one state snapshot, then select one immutable camera packet bundle.

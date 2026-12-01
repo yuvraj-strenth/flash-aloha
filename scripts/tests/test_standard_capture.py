@@ -70,7 +70,7 @@ def test_missing_publication_timestamp_is_not_fabricated(monkeypatch):
 @pytest.mark.parametrize('change,match', [
     (lambda p: p.pop('capture_contract_version'), 'standard_capture'),
     (lambda p: p.update(timestamp=100.001), 'ordering|different proprio'),
-    (lambda p: p['camera_observation'].update(snapshot_timestamp=100.1), 'delay'),
+    (lambda p: p['camera_observation'].update(snapshot_timestamp=100.2), 'delay'),
     (lambda p: p['camera_observation']['cameras']['video_left'].update(capture_timestamp=99.), 'age'),
     (lambda p: p['camera_observation']['cameras']['video_left'].update(capture_timestamp=101.), 'future'),
     (lambda p: p['camera_observation']['cameras']['video_left'].update(consumer_received_timestamp=100.01), 'published'),
@@ -83,6 +83,25 @@ def test_invalid_pairings_fail_closed(change, match):
     change(payload)
     with pytest.raises(CameraTimingError, match=match):
         capture.validate_capture_payload(payload, ['video_left'])
+
+
+def test_recording_does_not_start_when_the_camera_frame_is_stale():
+    with pytest.raises(CameraTimingError, match='age'):
+        capture.require_recording_preflight(
+            lambda: (np.zeros(7), np.zeros(7)), ['video_left'], clock=lambda: 100.,
+            snapshot_provider=lambda names, copy_images: ({}, dict(
+                snapshot_timestamp=100., cameras={'video_left': dict(
+                    frame_number=1, capture_timestamp=90., consumer_received_timestamp=99.99)})))
+
+
+def test_recording_preflight_accepts_a_fresh_aligned_sample():
+    observation = capture.require_recording_preflight(
+        lambda: (np.arange(7.), -np.arange(7.)), ['video_left'], clock=lambda: 100.,
+        snapshot_provider=lambda names, copy_images: ({}, dict(
+            snapshot_timestamp=100., cameras={'video_left': dict(
+                frame_number=3, capture_timestamp=99.99, consumer_received_timestamp=99.995)})))
+    np.testing.assert_array_equal(observation.qpos, np.arange(7.))
+    assert observation.images == {}
 
 
 def test_cross_camera_skew_is_checked():

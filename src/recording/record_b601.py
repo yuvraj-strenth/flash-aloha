@@ -8,6 +8,7 @@ The L5 recorder is unchanged and still refuses any model other than L5.
 """
 import argparse
 from contextlib import ExitStack, contextmanager, nullcontext
+import json
 from pathlib import Path
 import select
 import sys
@@ -19,6 +20,8 @@ _ACT_ROOT = Path(__file__).resolve().parents[1]
 if str(_ACT_ROOT) not in sys.path:
     sys.path.insert(0, str(_ACT_ROOT))
 
+from camera_utils.camera_timing import CameraTimingError
+from contracts import standard_capture
 from hardware.runtime import RuntimeDamping
 from hardware.safe_exit import damping_exit
 from recording.b601_session import (
@@ -87,6 +90,11 @@ def record_episode(task, *, recorder_factory=None, camera_target=None, steps=Non
         active_keys = None
 
         def record_take():
+            try:
+                standard_capture.require_recording_preflight(hardware.read_state, names)
+            except CameraTimingError as exc:
+                print(f"[Quality] Recording did not start. {exc}", flush=True)
+                return None
             episode_request = replace(request, session_id=uuid.uuid4().hex)
             print(f'Recording up to {take_steps * dt:.0f}s. S ends it early. Move the arm by the handle.',
                   flush=True)
@@ -102,10 +110,17 @@ def record_episode(task, *, recorder_factory=None, camera_target=None, steps=Non
                             'requested': True, 'decision': 'failure'}})
                 raise
             with refresh_commands(hardware, dt):
-                manifest = recorder.stop_episode(retained=True, outputs={'rollout': {
+                manifest_path = recorder.stop_episode(retained=True, outputs={'rollout': {
                     'requested': True, 'decision': 'success'}})
-            episode = Path(manifest).resolve().parent if manifest else Path(data_dir) / episode_request.session_id
-            print(f'Saved {episode} ({saved_steps * dt:.2f}s)', flush=True)
+            saved = json.loads(Path(manifest_path).read_text()) if manifest_path else {}
+            episode = (
+                Path(manifest_path).resolve().parent
+                if manifest_path else Path(data_dir) / episode_request.session_id)
+            if saved.get('alignable') is True and saved.get('retained') is True:
+                print(f'Saved {episode} ({saved_steps * dt:.2f}s)', flush=True)
+            else:
+                reason = '; '.join(saved.get('quality_errors') or [])
+                print(f'Not saved {episode}. {reason}', flush=True)
             return episode
 
         def delete_take(path):

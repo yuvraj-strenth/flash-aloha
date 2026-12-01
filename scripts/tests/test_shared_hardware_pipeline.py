@@ -81,8 +81,10 @@ def test_shared_recorder_starts_before_capture_and_keeps_exact_snapshot(tmp_path
         def close(self): events.append('close')
     def cameras(stop, **kwargs): stop.wait()
     record_hardware.record_targets(task, provider, recorder_factory=lambda **kw: Recorder(), camera_target=cameras)
-    assert events[0] == 'start'
-    assert events.count('capture') == events.count('append') == 2
+    assert events[0] == 'capture'
+    assert events[1] == 'start'
+    assert events.count('capture') == 3
+    assert events.count('append') == 2
     assert events[-2:] == ['stop', 'close']
     assert arm.closed_count == 1
     provider.close.assert_called_once()

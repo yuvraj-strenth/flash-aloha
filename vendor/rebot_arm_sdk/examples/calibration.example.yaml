@@ -1,0 +1,14 @@
+# Partial session overlay. Unspecified joints keep the selected URDF limits.
+version: 1
+joints:
+  joint1:
+    zero_offset_rad: 0.0
+    lower_rad: -2.8
+    upper_rad: 2.8
+tcp_offset:
+  xyz_m: [0.0, 0.0, 0.0]
+  rpy_rad: [0.0, 0.0, 0.0]
+# Add gripper only after measuring its actuator endpoints (radians):
+# gripper:
+#   open_position_rad: <your measured value>
+#   closed_position_rad: <your measured value>

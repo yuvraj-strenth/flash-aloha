@@ -1,0 +1,33 @@
+schema_version: 1
+task: rebot_b601
+backend: remote
+# reBot B601 client for the LeRobot Pi0.5 server (src/inference/serve_pi05_policy.py).
+# The checkpoint horizon is 50 and it was not trained with an action prefix.
+connection:
+  host: localhost
+  port: 8000
+execution:
+  chunk_steps: 25
+  first_chunk_steps: 25
+  async_inference: true
+  overlap_steps: 20
+blending:
+  method: sigmoid
+  steps: 5
+rtc:
+  training_time: false
+  enabled: false
+  prefix_steps: 0
+smoothing:
+  temporal_agg: false
+  temporal_agg_k: 0.005
+  action_interp: false
+  masking_strategy: null
+  masking_config: null
+recording:
+  rollouts: false
+  dagger: false
+  eval: false
+  save_video: false
+options:
+  prompt: Pick up the blue box, then return the arm to the home position.
