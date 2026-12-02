@@ -50,11 +50,15 @@ def load_cam_config(path):
     """Roles and the color rate. Empty serials are refused."""
     document = yaml.safe_load(Path(path).read_text()) or {}
     cameras = document.get('cameras') or {}
-    if set(cameras) != set(ROLE_TO_STREAM):
+    unknown = set(cameras) - set(ROLE_TO_STREAM)
+    if not cameras or unknown:
         raise ValueError(
-            f'{path} cameras must be exactly {sorted(ROLE_TO_STREAM)}, got {sorted(cameras)}')
+            f'{path} cameras must be a non-empty subset of {sorted(ROLE_TO_STREAM)}, '
+            f'got {sorted(cameras)}')
     specs = []
     for role, stream in ROLE_TO_STREAM.items():
+        if role not in cameras:
+            continue
         serial = str(cameras[role] or '').strip()
         if not serial:
             raise ValueError(f'{path} has no serial number for {role}')
@@ -177,7 +181,8 @@ def start_recording_writer(stream_name, width, height, fps):
 def publish_captured_frame(buffer, writer, frame, frame_number, stamp):
     """Write one BGR frame, then hand that same frame and stamp to the logger."""
     buffer.write_frame(frame, frame_number, stamp)
-    writer.submit_frame(frame, stamp, frame_number, time.monotonic(), raw_timestamp=stamp)
+    if writer is not None:
+        writer.submit_frame(frame, stamp, frame_number, time.monotonic(), raw_timestamp=stamp)
 
 
 def _enable_global_time(profile, rs):
@@ -232,7 +237,10 @@ def serial_for_camera(camera_name, config_path=None):
         raise ValueError(
             f'No RealSense is configured for camera {camera_name!r}. This rig captures {known}.')
     specs, fps = load_cam_config(config_path or DEFAULT_CONFIG)
-    serial = next(spec['serial'] for spec in specs if spec['role'] == role)
+    serial = next((spec['serial'] for spec in specs if spec['role'] == role), None)
+    if serial is None:
+        raise ValueError(
+            f'Camera role {role!r} ({camera_name}) is not configured in {config_path or DEFAULT_CONFIG}.')
     return serial, fps
 
 
@@ -281,7 +289,7 @@ class RealSenseColorCapture:
             self._pipeline.stop()
 
 
-def _publish_loop(spec, width, height, fps, stop):
+def _publish_loop(spec, width, height, fps, stop, *, use_robologger=True):
     import cv2
     import pyrealsense2 as rs
     from camera_utils.camera_server import SharedFrameBuffer
@@ -292,18 +300,28 @@ def _publish_loop(spec, width, height, fps, stop):
     frame_number = 0
     try:
         buffer = SharedFrameBuffer(spec['stream'], width, height)
-        writer = start_recording_writer(spec['stream'], width, height, fps)
+        if use_robologger:
+            writer = start_recording_writer(spec['stream'], width, height, fps)
         print(
             f"[RealSense] {spec['role']} serial {spec['serial']} -> "
             f"video_{spec['stream']} {buffer.shm_name} {width}x{height}@{fps:g}",
             flush=True)
+        last_warn_at = 0.0
         while not stop.is_set():
             try:
                 frames = pipeline.wait_for_frames(500)
-            except RuntimeError:
+            except RuntimeError as exc:
+                now_warn = time.monotonic()
+                if now_warn - last_warn_at >= 5.0:
+                    print(f"[RealSense] {spec['role']} waiting for frames: {exc}", flush=True)
+                    last_warn_at = now_warn
                 continue
             color = frames.get_color_frame()
             if not color:
+                now_warn = time.monotonic()
+                if now_warn - last_warn_at >= 5.0:
+                    print(f"[RealSense] {spec['role']} received frameset without color frame", flush=True)
+                    last_warn_at = now_warn
                 continue
             realtime = time.time()
             monotonic = time.monotonic()
@@ -351,6 +369,10 @@ def main(argv=None):
     parser.add_argument('--config', default=str(DEFAULT_CONFIG))
     parser.add_argument('--list-devices', action='store_true',
                         help='Print connected serial numbers and exit')
+    parser.add_argument('--use-robologger', action='store_true', dest='use_robologger',
+                        default=True, help='Enable robologger VideoLogger endpoint (default: enabled)')
+    parser.add_argument('--no-robologger', action='store_false', dest='use_robologger',
+                        help='Disable robologger VideoLogger endpoint (SHM frames only)')
     args = parser.parse_args(argv)
     if args.list_devices:
         return list_devices()
@@ -368,7 +390,7 @@ def main(argv=None):
 
     def _run(spec, width, height):
         try:
-            _publish_loop(spec, width, height, fps, stop)
+            _publish_loop(spec, width, height, fps, stop, use_robologger=args.use_robologger)
         except Exception as exc:
             errors.append(exc)
             print(f"[RealSense] {spec['role']} stopped: {exc}", flush=True)

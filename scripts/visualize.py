@@ -3,6 +3,7 @@
 
     python scripts/visualize.py episode --task_name single_arm --episode_idx 2 --rerun
     python scripts/visualize.py episode --task_name single_arm --review_replay 24 27
+    python scripts/visualize.py piperx-live --task-config piperx_single
 
 scripts/run.py resolves the episode arguments from a task name.
 """
@@ -11,6 +12,8 @@ from _launcher import main
 MODES = {
     'episode': ('src/visualization/visualize_episode.py',
                 'Rerun/video viewing and physical replay of recorded episodes'),
+    'piperx-live': ('src/visualization/piperx_collection_gui.py',
+                    'Live GUI for PiperX joint angles, linear gripper open/close, and SHM cameras'),
 }
 
 if __name__ == '__main__':

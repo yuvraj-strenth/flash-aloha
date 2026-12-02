@@ -37,6 +37,17 @@ def test_config_refuses_a_missing_serial(tmp_path):
         load_cam_config(path)
 
 
+def test_config_allows_wrist_only_subset(tmp_path):
+    path = tmp_path / 'cam_config.yaml'
+    path.write_text('cameras:\n  wrist: "260422274698"\nfps: 30\n')
+    specs, fps = load_cam_config(path)
+    assert specs == [{'role': 'wrist', 'serial': '260422274698', 'stream': 'left'}]
+    assert fps == 30
+    assert serial_for_camera('video_left', path) == ('260422274698', 30)
+    with pytest.raises(ValueError, match='video_overhead'):
+        serial_for_camera('video_overhead', path)
+
+
 def test_global_time_converts_onto_the_monotonic_clock():
     stamp = monotonic_capture_time(999_900.0, 'global_time', realtime=1000.0, monotonic=50.0)
     assert stamp == pytest.approx(49.9)
@@ -96,3 +107,19 @@ def test_published_frame_is_submitted_with_the_shared_memory_stamp():
     assert timestamp == 12.5
     assert frame_number == 7
     assert raw_timestamp == 12.5
+
+
+def test_publish_captured_frame_allows_no_robologger():
+    from camera_utils.camera_server import SharedFrameBuffer
+    frame = np.zeros((2, 2, 3), dtype=np.uint8)
+    frame[0, 0] = (1, 2, 3)
+    buffer = SharedFrameBuffer('realsense_no_logger_test', 2, 2)
+    try:
+        publish_captured_frame(buffer, None, frame, 11, 22.5)
+        number, stamp = struct.unpack('Qd', bytes(buffer.shm.buf[:16]))
+    finally:
+        shm_name = buffer.shm_name
+        buffer.cleanup()
+        Path('/dev/shm', f'{shm_name}.clock.json').unlink(missing_ok=True)
+    assert number == 11
+    assert stamp == pytest.approx(22.5)

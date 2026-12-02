@@ -3,6 +3,5 @@
 # 640x480 is what the rest of the stack reads unless camera_params.npz
 # saved a different mode for these cameras.
 cameras:
-  top: "410622064950"
-  wrist: "260422272463"
+  wrist: "260422274698"
 fps: 30

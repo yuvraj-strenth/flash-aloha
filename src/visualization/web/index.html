@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PiperX Data Collection Monitor</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/examples/jsm/": "/vendor/three/examples/jsm/",
+        "urdf-loader": "/vendor/urdf-loader/URDFLoader.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="app-title" id="app-title">PiperX Collection Monitor</span>
+        <span class="badge badge-warn" id="joint-badge">SHM: WAITING</span>
+        <span class="badge badge-muted" id="teach-badge">TEACH: --</span>
+      </div>
+      <div class="topbar-controls">
+        <label class="control-label">
+          Window
+          <select id="window-select">
+            <option value="5">5s</option>
+            <option value="10">10s</option>
+            <option value="15" selected>15s</option>
+            <option value="30">30s</option>
+          </select>
+        </label>
+        <button id="unit-btn" class="btn">Units: rad</button>
+        <button id="pause-btn" class="btn">Pause</button>
+        <button id="clear-btn" class="btn">Clear</button>
+      </div>
+    </header>
+
+    <main class="split-main">
+      <!-- LEFT HALF: Upper = Camera Feeds, Lower = Joint Graphs + Gripper -->
+      <section class="left-half">
+        <div class="left-upper">
+          <div class="panel-header">
+            <span>Camera Feeds (SHM)</span>
+            <span class="muted" id="cam-summary">connecting...</span>
+          </div>
+          <div class="camera-grid" id="camera-grid"></div>
+        </div>
+
+        <div class="left-lower">
+          <div class="joints-grid" id="joints-grid"></div>
+          <div class="gripper-card">
+            <div class="card-header">
+              <span class="gripper-title">Gripper (Linear Close / Open)</span>
+              <span class="badge badge-muted" id="gripper-pill">NO DATA</span>
+            </div>
+            <div class="gripper-readout" id="gripper-readout">Width: -- mm (--%)</div>
+            <canvas id="gripper-gauge" class="gripper-gauge"></canvas>
+            <canvas id="gripper-plot" class="plot-canvas"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT HALF: Three.js URDF PiperX + Gripper 3D Viewport -->
+      <section class="right-half">
+        <div class="panel-header">
+          <span>PiperX + Gripper 3D URDF (Live Joint States)</span>
+          <div class="viewer-actions">
+            <button class="btn btn-sm" id="view-iso-btn">Reset View</button>
+            <button class="btn btn-sm" id="view-front-btn">Front</button>
+            <button class="btn btn-sm" id="view-side-btn">Side</button>
+            <button class="btn btn-sm" id="view-top-btn">Top</button>
+          </div>
+        </div>
+        <div class="viewport-wrap" id="urdf-viewport">
+          <div class="urdf-hud" id="urdf-hud">
+            <div class="hud-line" id="urdf-status">Loading piper_x_with_gripper.urdf...</div>
+            <div class="hud-line" id="urdf-joints">J1..J6: --</div>
+            <div class="hud-line" id="urdf-gripper">Gripper (j7/j8): --</div>
+            <div class="hud-line" id="urdf-tcp">TCP: --</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

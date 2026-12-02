@@ -86,24 +86,69 @@ def stream_joint_angles(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--can', default='can0', help='SocketCAN interface (default: can0)')
-    parser.add_argument('--role', default='left', choices=('left', 'right'), help='Arm role')
-    parser.add_argument('--hz', type=float, default=100.0, help='Polling rate in Hz (default: 100)')
+    parser.add_argument(
+        '--task-config', default=None,
+        help='Optional PiperX task YAML or task name (e.g. piperx_single) to resolve --can/--role/--hz',
+    )
+    parser.add_argument('--can', default=None, help='SocketCAN interface (default: can0)')
+    parser.add_argument('--role', default=None, choices=('left', 'right'), help='Arm role (default: left)')
+    parser.add_argument('--hz', type=float, default=None, help='Polling rate in Hz (default: 100)')
     parser.add_argument('--no-teach', action='store_true', help='Do not enter drag-teach mode')
     parser.add_argument('--no-shm', action='store_true', help='Disable shared-memory publishing')
     parser.add_argument('--json', action='store_true', help='Emit newline-delimited JSON records')
+    parser.add_argument('--quiet', action='store_true', help='Suppress periodic terminal output')
     return parser
+
+
+def resolve_stream_target(args: argparse.Namespace) -> tuple[str, str, str, float]:
+    """Resolve (role, model, can_interface, hz) from CLI args and optional task config."""
+    role = args.role or 'left'
+    model = 'PiperX'
+    can_interface = args.can or 'can0'
+    hz = 100.0 if args.hz is None else float(args.hz)
+
+    if args.task_config is not None:
+        from config.task_config import load_task_config, select_task_config
+
+        candidate = Path(args.task_config).expanduser()
+        task = (
+            load_task_config(candidate)
+            if candidate.is_file() or '/' in args.task_config or candidate.suffix in ('.yaml', '.yml')
+            else select_task_config(args.task_config)
+        )
+        if task is None:
+            raise ValueError(f'Unknown task config {args.task_config!r}')
+        doc = task.as_dict()
+        if doc['robot']['type'] != 'piperx':
+            raise ValueError(f'{task.source} is not a piperx task')
+        arms = doc['robot']['arms']
+        if args.role is not None:
+            if args.role not in arms:
+                raise ValueError(f'Task {task.name} has no {args.role!r} arm')
+            role = args.role
+        else:
+            role = next(iter(arms))
+        arm_cfg = arms[role]
+        model = str(arm_cfg.get('model', 'PiperX'))
+        can_interface = args.can or str(arm_cfg['can_interface'])
+        if args.hz is None:
+            hz = float(doc['control_freq'])
+
+    return role, model, can_interface, hz
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    arm = PiperXAdapter(role=args.role, model='PiperX', can_interface=args.can)
+    role, model, can_interface, hz = resolve_stream_target(args)
+    arm = PiperXAdapter(role=role, model=model, can_interface=can_interface)
+    emit = (lambda *_a, **_kw: None) if args.quiet else print
     stream_joint_angles(
         arm,
-        hz=args.hz,
+        hz=hz,
         enable_teach=not args.no_teach,
         as_json=args.json,
         publish_shm=not args.no_shm,
+        emit=emit,
     )
 
 
