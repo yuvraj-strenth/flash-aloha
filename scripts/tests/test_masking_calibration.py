@@ -170,10 +170,10 @@ def test_capture_piperx_dispatches_and_releases_teaching_mode(monkeypatch, tmp_p
             events.append(('teach', enabled))
 
         def read_state(self):
-            return {'qpos': np.zeros(7, dtype=float)}
+            return type('State', (), {'qpos': np.zeros(7, dtype=float)})()
 
-        def disconnect(self):
-            events.append('disconnect')
+        def close(self):
+            events.append('close')
 
     import hardware.backends.piperx as piperx_mod
     monkeypatch.setattr(piperx_mod, 'PiperXAdapter', FakeAdapter)
@@ -190,4 +190,4 @@ def test_capture_piperx_dispatches_and_releases_teaching_mode(monkeypatch, tmp_p
     )
     ok = calibrate_masking.capture_piperx(args, {}, {'wrist_camera': 'video_left'}, {'wrist': tmp_path}, FakeChain())
     assert ok is True
-    assert ('teach', True) in events and ('teach', False) in events and 'disconnect' in events
+    assert ('teach', True) in events and ('teach', False) in events and 'close' in events

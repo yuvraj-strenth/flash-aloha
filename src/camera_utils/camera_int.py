@@ -20,13 +20,14 @@ from camera_utils.camera_server_realsense import RealSenseColorCapture, color_ca
 calib_path = './calibration/masking/'  # the masking calibration set (utils.masking)
 
 
-def capture_checkerboard_images(camera_name, num_images=20):
+def capture_checkerboard_images(camera_name, num_images=20, output_dir=None):
     """Capture ChArUco views from the RealSense named ``camera_name``.
 
     The camera server must be stopped. Frames are the native 640x480 color stream.
-    ``s`` saves a view and ``q`` finishes.
+    ``s`` saves a view and ``q`` finishes. ``output_dir`` is the calibration set;
+    the default is the shared ``calibration/masking`` directory.
     """
-    path = os.path.join(calib_path, camera_name + '_intri_imgs')
+    path = os.path.join(output_dir or calib_path, camera_name + '_intri_imgs')
     if not os.path.exists(path):
         os.makedirs(path)
 
@@ -54,7 +55,8 @@ def capture_checkerboard_images(camera_name, num_images=20):
     return img_count
 
 
-def calibrate_camera(camera_name, checkerboard_size=(12, 8), square_size=0.02, resolution=(640, 480)):
+def calibrate_camera(camera_name, checkerboard_size=(12, 8), square_size=0.02, resolution=(640, 480),
+                     output_dir=None):
     """
     Calibrate camera using saved charuco board images and save intrinsic parameters.
 
@@ -69,7 +71,7 @@ def calibrate_camera(camera_name, checkerboard_size=(12, 8), square_size=0.02, r
     all_image_points = []
     image_size = None
 
-    path = os.path.join(calib_path, camera_name + '_intri_imgs')
+    path = os.path.join(output_dir or calib_path, camera_name + '_intri_imgs')
     images = glob.glob(os.path.join(path, '*.png'))
 
     board = cv2.aruco.CharucoBoard(
@@ -147,11 +149,14 @@ if __name__ == "__main__":
                         help="Captured frame width. Must be the RealSense color width, 640.")
     parser.add_argument('--height', type=int, default=color_capture_size()[1],
                         help="Captured frame height. Must be the RealSense color height, 480.")
+    parser.add_argument('--output-dir', default=calib_path,
+                        help="Calibration set for this camera. PiperX uses "
+                             "calibration/masking/piperx so it stays out of calibration/masking.")
     args = parser.parse_args()
     expected = color_capture_size()
     if (args.width, args.height) != expected:
         raise SystemExit(
             f'RealSense calibration captures at {expected[0]}x{expected[1]}, '
             f'not {args.width}x{args.height}.')
-    capture_checkerboard_images(args.camera_name)
-    calibrate_camera(args.camera_name, resolution=(args.width, args.height))
+    capture_checkerboard_images(args.camera_name, output_dir=args.output_dir)
+    calibrate_camera(args.camera_name, resolution=(args.width, args.height), output_dir=args.output_dir)

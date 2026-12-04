@@ -138,7 +138,7 @@ def capture_piperx(args, setup, arm_config, directories, chain):
         adapter.set_teaching_mode(True)
         cameras = open_cameras(camera_devices(args, setup, arm_config))
         print("Guide the arm by hand. 's' saves a view, 'q' finishes.")
-        saved = capture_views(lambda: adapter.read_state()['qpos'], chain, cameras, directories, args.poses)
+        saved = capture_views(lambda: adapter.read_state().qpos, chain, cameras, directories, args.poses)
         print(f'{saved} views saved')
     except KeyboardInterrupt:
         failed = True
@@ -150,8 +150,10 @@ def capture_piperx(args, setup, arm_config, directories, chain):
         finish_cameras(cameras)
         try:
             adapter.set_teaching_mode(False)
+        except Exception as exc:
+            print(f'Could not leave teaching mode: {exc}', flush=True)
         finally:
-            adapter.disconnect()
+            adapter.close()
     return not failed
 
 
