@@ -96,6 +96,10 @@ def build_plan(args, extra=()):
     if args.workflow in ('collect', 'view', 'replay'):
         task = resolve_task(args.name)
         robot_type = task.as_dict()['robot']['type']
+        if robot_type == 'rebot':
+            raise ValueError(
+                'rebot_b601 is a Pi0.5 rollout task. Run pi_rollout/pi05_rollout.py '
+                'with pi_rollout/configs/rebot_pi05_remote.yaml')
         if args.workflow == 'collect':
             if robot_type == 'piperx':
                 runner = [str(SOURCE_ROOT / 'recording' / 'record_piperx.py'),

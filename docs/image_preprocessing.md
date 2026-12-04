@@ -17,6 +17,7 @@ for example, ACT's CHW [0, 1] output is not OpenPI's final model input format.
 | --- | --- | --- |
 | Standard ACT/Flow | `training_utils.EpisodicDataset` | direct inference and `serve_policy.LocalPolicyServer` |
 | OpenPI physical cameras (`openpi_letterbox_448`) | native RGB export, then OpenPI `resize_with_pad` to 448x448 | client letterboxes to 448x448 RGB (`openpi_request_images`); server checks, never resizes |
+| Pi0.5 (`openpi_letterbox_224`) | native RGB, then the same letterbox to 224x224 | client letterboxes to 224x224 RGB; the Pi0.5 server checks that shape and never resizes |
 
 Standard images use OpenCV INTER_AREA, explicit BGR/RGB conversion, float32
 division by 255, CHW layout, and optional mean-channel grayscale. ALOHA's legacy
@@ -28,8 +29,9 @@ sizes for direct versus served inference.
 
 ### OpenPI: client-side letterbox
 
-The remote `inference_remote` client letterboxes each native camera frame itself and
-sends 448x448 HWC RGB uint8, about 4.6x fewer bytes than two native 1280x720 frames.
+The remote `inference_remote` client letterboxes each native camera frame itself.
+The default profile sends 448x448 HWC RGB uint8, about 4.6x fewer bytes than two native 1280x720 frames.
+Pi0.5 uses `openpi_letterbox_224` (640x480 fits as 224x168, content rows 28..195). The client uses the size in the advertised contract.
 The profile `openpi_letterbox_448` composes the standard operations: BGR->RGB, an
 INTER_LINEAR resize to fit (`letterbox_image`, 1280x720 -> 448x252), centered on a
 zero canvas (content rows 98..349). Its geometry, float truncation included, is that

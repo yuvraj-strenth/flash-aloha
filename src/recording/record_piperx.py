@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import ExitStack, contextmanager, nullcontext
+import json
 from dataclasses import replace
 from pathlib import Path
 import select
@@ -200,6 +201,8 @@ def record_episode(task, *, source: str = 'auto', shm_names: dict[str, str] | No
                     key = keys(dt)
                     cmd = None if key is None else str(key).lower()
                     if cmd == 's':
+                        standard_capture.require_recording_preflight(
+                            read_state, names, snapshot_provider=snapshot_provider)
                         ep_req = replace(request, session_id=uuid.uuid4().hex)
                         recorder.start_episode(ep_req, timeout=15)
                         try:
@@ -214,16 +217,21 @@ def record_episode(task, *, source: str = 'auto', shm_names: dict[str, str] | No
                                     outputs={'rollout': {'requested': True, 'decision': 'failure'}},
                                 )
                             raise
-                        manifest = recorder.stop_episode(
+                        manifest_path = recorder.stop_episode(
                             retained=True,
                             outputs={'rollout': {'requested': True, 'decision': 'success'}},
                         )
                         capture_gc.collect_idle()
+                        saved = json.loads(Path(manifest_path).read_text()) if manifest_path else {}
                         last_episode = (
-                            Path(manifest).resolve().parent
-                            if manifest else Path(data_dir) / ep_req.session_id
+                            Path(manifest_path).resolve().parent
+                            if manifest_path else Path(data_dir) / ep_req.session_id
                         )
-                        print(f'Saved {last_episode} ({saved_steps * dt:.2f}s)', flush=True)
+                        if saved.get('alignable') is True and saved.get('retained') is True:
+                            print(f'Saved {last_episode} ({saved_steps * dt:.2f}s)', flush=True)
+                        else:
+                            reason = '; '.join(saved.get('quality_errors') or [])
+                            print(f'Not saved {last_episode}. {reason}', flush=True)
                     elif cmd == 'd':
                         if last_episode is None:
                             print('No episode to delete.', flush=True)

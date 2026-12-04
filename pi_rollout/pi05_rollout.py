@@ -45,6 +45,41 @@ from pi_rollout.smoothing import (
 )
 
 
+def _gripper_column(chunk: np.ndarray) -> np.ndarray | None:
+    """Gripper motor values along a chunk. Shape is (1, steps, dim) or (steps, dim)."""
+    values = np.asarray(chunk, dtype=float)
+    if values.ndim == 3 and values.shape[0] == 1:
+        values = values[0]
+    if values.ndim != 2 or values.shape[1] < 7:
+        return None
+    return values[:, 6]
+
+
+def _format_gripper(values: np.ndarray) -> str:
+    return " ".join(f"{value:+.3f}" for value in values)
+
+
+def log_gripper_prediction(chunk: np.ndarray, *, query_index: int, play_start: int, play_end: int, label: str) -> None:
+    """Print one predicted gripper series and the slice this client will execute."""
+    grip = _gripper_column(chunk)
+    if grip is None:
+        print(f"[Pi0.5] gripper query={query_index} {label}: no gripper column in shape {np.asarray(chunk).shape}")
+        return
+    start = min(max(0, play_start), grip.size)
+    end = min(max(start, play_end), grip.size)
+    play = grip[start:end]
+    play_min = f"{play.min():+.3f}" if play.size else "none"
+    play_max = f"{play.max():+.3f}" if play.size else "none"
+    print(
+        f"[Pi0.5] gripper query={query_index} {label} rad "
+        f"full[{grip.size}] min={grip.min():+.3f} max={grip.max():+.3f} "
+        f"play[{start}:{end}] min={play_min} max={play_max}"
+    )
+    print(f"[Pi0.5] gripper query={query_index} {label} full {_format_gripper(grip)}")
+    if play.size:
+        print(f"[Pi0.5] gripper query={query_index} {label} play {_format_gripper(play)}")
+
+
 def _apply_chunk_blending(
     prev_actions: np.ndarray,
     new_actions: np.ndarray,
@@ -212,6 +247,9 @@ class SmoothedPolicySession:
                 query_index=self.queries,
                 rtc_metadata={},
             )
+            log_gripper_prediction(
+                actions, query_index=self.queries, play_start=0, play_end=1, label="predicted"
+            )
             self.queries += 1
             self.aggregator.add_chunk(self.step, actions)
             return self.aggregator.select(self.step)
@@ -226,6 +264,13 @@ class SmoothedPolicySession:
             )
             if self.actions is None and self.pending is not None:
                 raw_chunk = np.asarray(self.pending["action_chunk"])
+                log_gripper_prediction(
+                    raw_chunk,
+                    query_index=int(self.pending["query_index"]),
+                    play_start=0,
+                    play_end=self.args.query_frequency,
+                    label="predicted",
+                )
                 self.full_actions = raw_chunk.copy()
                 self.actions, self.chunk_start = policy_chunks.merge_sync_openpi_chunk(
                     new_action_chunk=raw_chunk,
@@ -238,6 +283,7 @@ class SmoothedPolicySession:
                 prev_chunk_start = self.chunk_start
                 prev_update_step = self.update_step
                 raw_new = np.asarray(self.pending["action_chunk"])
+                query_index = int(self.pending["query_index"])
                 (
                     pending_after,
                     merged_actions,
@@ -258,6 +304,13 @@ class SmoothedPolicySession:
                     log_prefix="[Pi0.5]",
                 )
                 if merged_update_step != prev_update_step:
+                    log_gripper_prediction(
+                        raw_new,
+                        query_index=query_index,
+                        play_start=self.args.async_prefetch_steps,
+                        play_end=self.args.async_prefetch_steps + self.args.query_frequency,
+                        label="predicted",
+                    )
                     rtc_boundary = policy_chunks.rtc_prefix_length(self.pending.get("rtc_metadata"))
                     elapsed = self.step - prev_update_step
                     merged_actions = _apply_chunk_blending(
@@ -318,6 +371,13 @@ class SmoothedPolicySession:
                     prompt,
                     query_index=self.queries,
                     rtc_metadata=rtc,
+                )
+                log_gripper_prediction(
+                    actions,
+                    query_index=self.queries,
+                    play_start=0,
+                    play_end=self.args.query_frequency,
+                    label="predicted",
                 )
                 merged, next_start = policy_chunks.merge_sync_openpi_chunk(
                     new_action_chunk=actions,
@@ -495,7 +555,7 @@ def run_dry_run(args: argparse.Namespace) -> None:
 
 
 def run_live(args: argparse.Namespace) -> None:
-    """Run smoothed Pi0.5 rollouts on configured hardware (PiperX or ARX via HardwareRuntime)."""
+    """Run smoothed Pi0.5 rollouts on configured hardware (reBot, PiperX, or ARX)."""
     from camera_utils.capture import capture_image_from_shared_memory
     from contracts import capture_gc
     from getkey import getkey
@@ -548,6 +608,9 @@ def run_live(args: argparse.Namespace) -> None:
         if hardware.action_dim != policy.action_dim:
             raise ValueError("Policy dimensions differ from configured hardware")
         start, start_options = resolve_start_action(args, policy.task["task_name"], robot["type"], hardware)
+        if robot["type"] == "rebot":
+            from hardware.backends.rebot import START_GRIPPER_STEP_RAD
+            start_options = {**start_options, "max_gripper_step": START_GRIPPER_STEP_RAD}
         validate_start_action(hardware, start)
         session = SmoothedPolicySession(
             policy,
@@ -573,6 +636,18 @@ def run_live(args: argparse.Namespace) -> None:
         if args.record_rollout or args.eval:
             recorder = DistributedRecorder(camera_names=policy.cameras, data_dir=args.recording_data_dir)
             cleanup.callback(recorder.close)
+
+            def stop_unfinished_episode():
+                # Runs before recorder.close. A success or operator stop has already
+                # finalized the take; this only covers a crash that skipped that stop.
+                if recorder.active_session_id:
+                    recorder.stop_episode(
+                        retained=True,
+                        outputs={"rollout": {"requested": True, "decision": "failure"}},
+                        incomplete=True,
+                    )
+
+            cleanup.callback(stop_unfinished_episode)
         cleanup.callback(hardware.close)
         arms = direct.RuntimeArms(hardware)
         dt = hardware.interval_s
@@ -667,7 +742,7 @@ def run_live(args: argparse.Namespace) -> None:
                     if key == "c":
                         paused = not paused
                         if recorder:
-                            recorder.pause(2) if paused else recorder.resume()
+                            (recorder.pause if paused else recorder.resume)(2)
                     if paused:
                         arms.submit(hold)
                     else:
@@ -689,6 +764,11 @@ def run_live(args: argparse.Namespace) -> None:
                                 arms.submit(interp_step[0])
                                 wait_until_loop_deadline(step_begin, dt)
                             target = action[0]
+                            measured_gripper = float(np.asarray(latest_obs.qpos).reshape(-1)[6])
+                            print(
+                                f"[Pi0.5] gripper step={session.step} "
+                                f"cmd={float(target[6]):+.4f} measured={measured_gripper:+.4f}"
+                            )
                             arms.submit(target)
                             if recorder:
                                 recorder.append_sample(
@@ -727,7 +807,11 @@ def main() -> int:
     parser.add_argument("--num-rollouts", type=int, default=None)
     parser.add_argument("--max-timesteps", type=int, default=None)
     parser.add_argument("--warmup-steps", type=int, default=2)
-    parser.add_argument("--start-position-path", default="default")
+    parser.add_argument(
+        "--start-position-path",
+        default="calibration/start_position.npz",
+        help="Saved start pose. The default selects calibration/start_positions/<task>.npz when that file exists.",
+    )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--dry-run-episodes", type=int, default=1)
     parser.add_argument("--dry-run-steps", type=int, default=50)

@@ -384,7 +384,10 @@ def run_rollouts(args, *, key_reader=None):
                     elif key == '1' and (paused or not args.record_dagger_corrections):
                         key = 'c'
                     if key in ('q','\x03'):
-                        return
+                        # A deliberate stop is a finished episode. Returning here
+                        # used to skip stop_episode and leave the take incomplete.
+                        finished = True
+                        break
                     if key in ('1','2','3') and not args.record_dagger_corrections:
                         key = None
                     if key in ('c','p','r','1','2','3'):
@@ -441,6 +444,8 @@ def run_rollouts(args, *, key_reader=None):
                     recorder.stop_episode(retained=True,outputs={'rollout':{'requested':bool(args.record_rollout or args.eval),'decision':'success' if key=='s' else 'failure'},
                         'dagger':{'requested':args.record_dagger_corrections,'decision':'keep'}})
                     recording=False
+                if key in ('q','\x03'):
+                    break
     except BaseException:
         failed = True  # The failure exit already homed (or disabled in place).
         raise

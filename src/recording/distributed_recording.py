@@ -502,6 +502,20 @@ def _coordinator_main(
             drained += 1
         manifest["sample_count"] = writer.count
 
+    def discard_control_samples() -> int:
+        """Drop joint samples that arrived after the episode's commit barrier.
+
+        Those rows belong to neither this take nor the next one. Leaving them
+        queued writes the previous episode's joints into the next episode.
+        """
+        dropped = 0
+        while True:
+            try:
+                control_queue.get_nowait()
+            except queue.Empty:
+                return dropped
+            dropped += 1
+
     try:
         # This process carries the control stream for the whole session.
         capture_gc.pause_for_stream()
@@ -515,12 +529,23 @@ def _coordinator_main(
         running = True
         last_health_event = 0.0
         while running:
+            batch = []
             try:
-                command = command_queue.get(timeout=0.01)
+                batch.append(command_queue.get(timeout=0.01))
             except queue.Empty:
-                command = None
-
-            if command is not None:
+                pass
+            while True:
+                try:
+                    batch.append(command_queue.get_nowait())
+                except queue.Empty:
+                    break
+            # Apply every command already queued, including an early success or
+            # stop, before the live alignment check can abandon the episode.
+            episode_finalized = False
+            index = 0
+            while index < len(batch):
+                command = batch[index]
+                index += 1
                 kind = command["type"]
                 if kind == "shutdown":
                     if manifest is not None:
@@ -530,9 +555,13 @@ def _coordinator_main(
                         manifest.update(complete=False, state="incomplete", stopped_at=time.time(),
                                         fatal_error="Coordinator closed before episode finalization")
                         atomic_write_json(manifest_path, manifest)
+                    discard_control_samples()
                     running = False
-                    continue
+                    episode_finalized = True
+                    break
                 if kind == "start":
+                    # A new take must not inherit joint rows cached after the last stop.
+                    discard_control_samples()
                     request = EpisodeRequest(**command["request"])
                     episode_dir = Path(request.data_dir).expanduser() / request.session_id
                     episode_dir.mkdir(parents=True, exist_ok=False)
@@ -665,6 +694,9 @@ def _coordinator_main(
                         ),
                         timeout=config["status_timeout"],
                     )
+                    # Joint rows enqueued after the operator stopped stay out of
+                    # this episode and out of the following one.
+                    discard_control_samples()
                     if metadata_stream is not None:
                         metadata_stream.close()
                         metadata_stream = None
@@ -689,15 +721,11 @@ def _coordinator_main(
                     # Audit every contract stream, camera-less ones too: publishing
                     # requires the report even when only robot timing is checked.
                     if config.get('require_camera_timing'):
-                        from recording.recording_alignment import audit_episode_data
+                        from recording.recording_alignment import apply_save_gate, audit_episode_data
                         report = audit_episode_data(episode_dir, limits=TimingLimits(**config['timing_limits']))
                         atomic_write_json(episode_dir / 'alignment_report.json', report)
-                        manifest['alignment_report'] = 'alignment_report.json'
-                        manifest['alignable'] = report['alignable']
-                        # Preserve every raw stream even when it fails validation.
-                        if not report['alignable']:
-                            manifest['complete'] = False
-                            manifest['state'] = 'incomplete'
+                        # Raw streams stay for diagnosis. A failed audit is not saved.
+                        apply_save_gate(manifest, report)
                         atomic_write_json(manifest_path, manifest)
                     event_queue.put(
                         {
@@ -713,10 +741,13 @@ def _coordinator_main(
                     writer = None
                     manifest = None
                     manifest_path = None
+                    episode_finalized = True
                     capture_gc.collect_idle()  # the episode is closed and acknowledged
                 else:
                     raise RecorderError(f"Unknown coordinator command: {kind}")
 
+            if episode_finalized:
+                continue
             if writer is not None:
                 drain_control_samples()
                 camera_client.assert_healthy()

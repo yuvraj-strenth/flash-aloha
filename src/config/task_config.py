@@ -301,8 +301,8 @@ def load_task_config(path, *, overrides=None, defaults_path=None):
     document['data']['directory'] = _path(document['data']['directory'], path.parent, 'data.directory')
     robot = document['robot']
     _keys(robot, ('type', 'arms'), ('type', 'arms'), 'robot')
-    if robot['type'] not in ('arx', 'piperx'):
-        raise ValueError('Unknown robot.type (expected arx or piperx)')
+    if robot['type'] not in ('arx', 'piperx', 'rebot'):
+        raise ValueError('Unknown robot.type (expected arx, piperx, or rebot)')
     _keys(robot['arms'], ('left', 'right'), (), 'robot.arms')
     if not robot['arms']:
         raise ValueError('At least one robot arm must be configured')
@@ -314,13 +314,22 @@ def load_task_config(path, *, overrides=None, defaults_path=None):
             port_key = 'can_interface'
             if arm.get('model', 'L5') not in ('L5', 'Trossen_L5'):
                 raise ValueError(f'Unsupported {robot["type"]} robot model')
-        else:
+        elif robot['type'] == 'piperx':
             allowed = ('can_interface', 'model', 'tcp_offset_m',
                        'command_timeout_s', 'max_feedback_age_s')
             required = ('can_interface', 'model')
             port_key = 'can_interface'
             if arm.get('model') != 'PiperX':
                 raise ValueError('Unsupported piperx robot model')
+        else:
+            allowed = ('serial_port', 'model', 'hardware_yaml',
+                       'command_timeout_s', 'max_feedback_age_s')
+            required = ('serial_port', 'model', 'hardware_yaml')
+            port_key = 'serial_port'
+            if arm.get('model') != 'RebotB601':
+                raise ValueError('Unsupported rebot robot model')
+            arm['hardware_yaml'] = _path(
+                arm['hardware_yaml'], path.parent, f'robot.arms.{side}.hardware_yaml', exists=True)
         _keys(arm, allowed, required, f'robot.arms.{side}')
         for key in ('command_timeout_s', 'max_feedback_age_s'):
             if key in arm:
@@ -388,10 +397,13 @@ def task_start_position_path(task_name):
 
 
 def default_start_position_path(task_name, robot_type):
-    """The task's saved start pose when present, else the shared ARX pose."""
+    """The task's saved start pose when present, else the shared ARX pose.
+
+    A reBot task never substitutes the ARX pose.
+    """
     if task_name:
         path = task_start_position_path(task_name)
-        if (REPO_ROOT / path).is_file():
+        if robot_type == 'rebot' or (REPO_ROOT / path).is_file():
             return path
     return SHARED_START_POSITION_PATHS['arx']
 

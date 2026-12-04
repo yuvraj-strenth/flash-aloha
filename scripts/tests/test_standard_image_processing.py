@@ -161,6 +161,26 @@ def test_openpi_contract_mismatch_fails_closed(tamper):
         images.require_openpi_image_contract(images.openpi_image_contract(OPENPI_CAMERAS), ["video_right", "video_overhead"])
 
 
+def test_openpi_letterbox_224_matches_resize_with_pad_geometry():
+    """640x480 native frames letterbox once to 224, the Pi0.5 PaliGemma resolution."""
+    frame = np.full((480, 640, 3), 180, np.uint8)
+    output = images.letterbox_image(frame, 224, 224)
+    rows = np.nonzero(output.any(axis=(1, 2)))[0]
+    assert output.shape == (224, 224, 3) and (int(rows[0]), int(rows[-1])) == (28, 195)
+    cameras = {"d415": {"request_key": "observation/images/d415", "source_shape": [480, 640, 3]},
+               "d405": {"request_key": "observation/images/d405", "source_shape": [480, 640, 3]}}
+    contract = images.openpi_image_contract(cameras, profile="openpi_letterbox_224")
+    assert contract["model_image_shape"] == [224, 224, 3]
+    assert contract["profile"] == "openpi_letterbox_224"
+    assert images.require_openpi_image_contract(contract, ["d415", "d405"]) == contract
+    request = images.openpi_request_images(
+        {name: np.full(tuple(spec["source_shape"]), 180, np.uint8) for name, spec in cameras.items()},
+        contract)
+    np.testing.assert_array_equal(request["observation/images/d415"], output[..., ::-1])
+    with pytest.raises(ValueError, match="profile"):
+        images.openpi_image_contract(cameras, profile="openpi_letterbox_256")
+
+
 def test_openpi_request_images_are_letterboxed_rgb_under_request_keys():
     rng = np.random.default_rng(9)
     frames = {name: rng.integers(0, 256, (720, 1280, 3), dtype=np.uint8) for name in OPENPI_CAMERAS}

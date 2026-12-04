@@ -8,8 +8,8 @@ def normalize_hardware_config(config, *, base_dir=None):
     if not isinstance(config, Mapping) or set(config) - {'type', 'arms'} or not config.get('arms'):
         raise ValueError('Hardware config requires type and arms')
     backend = config.get('type')
-    if backend not in ('arx', 'piperx'):
-        raise ValueError('Hardware type must be arx or piperx')
+    if backend not in ('arx', 'piperx', 'rebot'):
+        raise ValueError('Hardware type must be arx, piperx, or rebot')
     if not isinstance(config['arms'], Mapping) or set(config['arms']) - {'left', 'right'}:
         raise ValueError('Hardware arms must name left and/or right')
     arms, ports = {}, set()
@@ -21,11 +21,16 @@ def normalize_hardware_config(config, *, base_dir=None):
             allowed = {'model', 'can_interface', 'command_timeout_s', 'max_feedback_age_s'}
             port_key = 'can_interface'
             supported = ('L5', 'Trossen_L5')
-        else:
+        elif backend == 'piperx':
             allowed = {'model', 'can_interface', 'tcp_offset_m',
                        'command_timeout_s', 'max_feedback_age_s'}
             port_key = 'can_interface'
             supported = ('PiperX',)
+        else:
+            allowed = {'model', 'serial_port', 'hardware_yaml',
+                       'command_timeout_s', 'max_feedback_age_s'}
+            port_key = 'serial_port'
+            supported = ('RebotB601',)
         if set(arm) - allowed:
             raise ValueError(f'Unknown hardware options for {role}')
         model = arm.get('model')
@@ -49,6 +54,8 @@ def build_arms(config, *, base_dir=None):
     # Validate every arm's configuration before connecting any hardware.
     if config['type'] == 'arx':
         from hardware.backends.arx import ARXAdapter as Adapter
-    else:
+    elif config['type'] == 'piperx':
         from hardware.backends.piperx import PiperXAdapter as Adapter
+    else:
+        from hardware.backends.rebot import RebotAdapter as Adapter
     return {role: Adapter(role=role, **arm) for role, arm in config['arms'].items()}

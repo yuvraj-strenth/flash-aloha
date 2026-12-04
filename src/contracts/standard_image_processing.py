@@ -130,10 +130,15 @@ def letterbox_image(image, width, height, *, interpolation=cv2.INTER_LINEAR):
     return canvas
 
 
-# OpenPI profile: the robot client letterboxes each native camera frame to the
+# OpenPI profiles: the robot client letterboxes each native camera frame to the
 # model resolution and sends RGB uint8; the server checks the contract and never resizes.
+# 448 is the default OpenPI client. Pi0.5 PaliGemma uses 224.
+OPENPI_PROFILES = {
+    "openpi_letterbox_448": 448,
+    "openpi_letterbox_224": 224,
+}
 OPENPI_PROFILE = "openpi_letterbox_448"
-OPENPI_IMAGE_SIZE = 448
+OPENPI_IMAGE_SIZE = OPENPI_PROFILES[OPENPI_PROFILE]
 OPENPI_CONTRACT_SCHEMA = 2
 OPENPI_FINGERPRINT_PROBE = "xorhash-v1"
 
@@ -157,8 +162,16 @@ def letterbox_fingerprint(source_shapes, size=OPENPI_IMAGE_SIZE):
     return digest.hexdigest()
 
 
-def openpi_image_contract(cameras):
-    """cameras: {camera name: {request_key, source_shape [h, w, 3]}} in request order."""
+def openpi_image_contract(cameras, profile=None):
+    """cameras: {camera name: {request_key, source_shape [h, w, 3]}} in request order.
+
+    ``profile`` selects the letterbox size. Omitting it keeps the 448 OpenPI client.
+    """
+    profile = OPENPI_PROFILE if profile is None else profile
+    if profile not in OPENPI_PROFILES:
+        known = ", ".join(sorted(OPENPI_PROFILES))
+        raise ValueError(f"Unknown OpenPI image profile {profile!r}; expected one of {known}")
+    size = OPENPI_PROFILES[profile]
     cameras = {name: {"request_key": str(camera["request_key"]),
                       "source_shape": [int(n) for n in camera["source_shape"]]}
                for name, camera in cameras.items()}
@@ -168,17 +181,18 @@ def openpi_image_contract(cameras):
         raise ValueError("OpenPI cameras must use distinct request keys")
     return {
         "schema_version": OPENPI_CONTRACT_SCHEMA,
-        "profile": OPENPI_PROFILE,
+        "profile": profile,
         "resize_owner": "client",
         "color_order": "RGB",
         "wire_dtype": "uint8",
         "layout": "HWC",
-        "model_image_shape": [OPENPI_IMAGE_SIZE, OPENPI_IMAGE_SIZE, 3],
+        "model_image_shape": [size, size, 3],
         "resize": {"method": "letterbox", "interpolation": "INTER_LINEAR", "pad_value": 0, "anchor": "center",
                    "reference": "openpi_client.image_tools.resize_with_pad"},
         "cameras": cameras,
         "fingerprint": {"probe": OPENPI_FINGERPRINT_PROBE,
-                        "sha256": letterbox_fingerprint(c["source_shape"] for c in cameras.values())},
+                        "sha256": letterbox_fingerprint(
+                            (c["source_shape"] for c in cameras.values()), size=size)},
     }
 
 
@@ -190,7 +204,10 @@ def require_openpi_image_contract(advertised, camera_names):
     if list(advertised.get("cameras", {})) != list(camera_names):
         raise ValueError(f"OpenPI contract cameras {list(advertised.get('cameras', {}))} differ from task cameras "
                          f"{list(camera_names)}")
-    expected = openpi_image_contract(advertised["cameras"])
+    profile = advertised.get("profile")
+    if profile not in OPENPI_PROFILES:
+        raise ValueError(f"OpenPI image preprocessing contract profile {profile!r} is not supported")
+    expected = openpi_image_contract(advertised["cameras"], profile=profile)
     if advertised != expected:
         differing = sorted(key for key in set(advertised) | set(expected) if advertised.get(key) != expected.get(key))
         raise ValueError(f"OpenPI image preprocessing contract mismatch in {differing}; "

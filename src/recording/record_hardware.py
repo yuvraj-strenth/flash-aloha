@@ -56,6 +56,8 @@ def record_targets(task, provider, *, recorder_factory=None, camera_target=None)
                       'camera_settings': snapshot_camera_settings(names)})
         cleanup.callback(hardware.close)
         hardware.connect()
+        from contracts.standard_capture import require_recording_preflight
+        require_recording_preflight(hardware.read_state, names)
         recorder.start_episode(request, timeout=15)
         try:
             # Any failure, including Ctrl+C: damping until 'h', then home.

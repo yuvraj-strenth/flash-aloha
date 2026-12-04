@@ -30,7 +30,7 @@ SRC = ROOT / 'src'
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from camera_utils.camera_timing import CameraTimingError
+from camera_utils.camera_timing import MONOTONIC_CLOCK_FLAGS, CameraTimingError
 from contracts import capture_gc
 
 
@@ -178,11 +178,20 @@ def start_recording_writer(stream_name, width, height, fps):
     return writer
 
 
-def publish_captured_frame(buffer, writer, frame, frame_number, stamp):
-    """Write one BGR frame, then hand that same frame and stamp to the logger."""
+def publish_captured_frame(buffer, writer, frame, frame_number, stamp, *, driver_sequence=None):
+    """Write one BGR frame, then hand that same frame and monotonic stamp to the logger.
+
+    ``stamp`` is already CLOCK_MONOTONIC: ``monotonic_capture_time`` rejected every
+    other RealSense domain before this is called. The monotonic flag is recorded
+    with the frame so alignment can verify that clock. It is not applied to a
+    recording after the fact.
+    """
     buffer.write_frame(frame, frame_number, stamp)
     if writer is not None:
-        writer.submit_frame(frame, stamp, frame_number, time.monotonic(), raw_timestamp=stamp)
+        writer.submit_frame(
+            frame, stamp, frame_number, time.monotonic(), raw_timestamp=stamp,
+            buffer_flags=MONOTONIC_CLOCK_FLAGS,
+            driver_sequence=int(frame_number if driver_sequence is None else driver_sequence))
 
 
 def _enable_global_time(profile, rs):
@@ -341,7 +350,9 @@ def _publish_loop(spec, width, height, fps, stop, *, use_robologger=True):
             if frame.shape != (height, width, 3):
                 raise RuntimeError(
                     f"{spec['role']} frame is {frame.shape}, expected {(height, width, 3)}")
-            publish_captured_frame(buffer, writer, frame, frame_number, stamp)
+            publish_captured_frame(
+                buffer, writer, frame, frame_number, stamp,
+                driver_sequence=int(color.get_frame_number()))
             frame_number += 1
     finally:
         try:
