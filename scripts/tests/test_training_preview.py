@@ -15,7 +15,7 @@ from visualization.episode_visualization import VisualizationEpisode
 def recipe(raw, tmp_path):
     task = dict(schema_version=1, task=dict(name='preview_test'),
                 control_freq=100, data=dict(directory=str(raw)),
-                robot=dict(type='arx', arms=dict(left=dict(can_interface='can0'), right=dict(can_interface='can1'))),
+                robot=dict(type='arx', arms=dict(left=dict(can_interface='can4'), right=dict(can_interface='can1'))),
                 cameras=dict(names=['video_overhead']), collection=dict(max_duration_seconds=1),
                 training=dict(observations=['qpos'], outputs=['action'], state_dim=14, action_dim=14))
     task_path = tmp_path / 'task.yaml'

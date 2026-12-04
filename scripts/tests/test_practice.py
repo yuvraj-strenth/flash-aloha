@@ -23,8 +23,8 @@ def clock(monkeypatch):
 
 
 @pytest.mark.parametrize('arm,interfaces', [
-    ('left', {'left': 'can0'}), ('right', {'right': 'can1'}),
-    ('both', {'left': 'can0', 'right': 'can1'})])
+    ('left', {'left': 'can4'}), ('right', {'right': 'can1'}),
+    ('both', {'left': 'can4', 'right': 'can1'})])
 def test_selected_arms_run_gravity_until_duration_then_close_without_homing(monkeypatch, clock, arm, interfaces):
     controllers = {role: Mock() for role in interfaces}
     arx = Mock(return_value=controllers)
@@ -73,8 +73,8 @@ def test_one_shutdown_failure_still_closes_the_other_arm(monkeypatch, clock):
 
 @pytest.mark.parametrize('flags', [
     ['--controller-fps', 'nan'], ['--controller-fps', '501'], ['--controller-fps', '0'],
-    ['--duration', '-1'], ['--duration', 'inf'], ['--arm', 'both', '--can-interface', 'can0'],
-    ['--arm', 'both', '--can-interface', 'can0,can0'], ['--left-can-interface', '']])
+    ['--duration', '-1'], ['--duration', 'inf'], ['--arm', 'both', '--can-interface', 'can4'],
+    ['--arm', 'both', '--can-interface', 'can4,can4'], ['--left-can-interface', '']])
 def test_invalid_arguments_do_not_construct_hardware(monkeypatch, flags):
     builder = Mock()
     monkeypatch.setattr(practice, 'build_arx_controllers', builder)
@@ -118,7 +118,7 @@ def fake_arx(monkeypatch, second_failure=False):
 
 def test_arx_uses_sdk_gravity_with_zero_gains_and_native_shutdown(monkeypatch):
     first, second, config, importer = fake_arx(monkeypatch)
-    controllers = practice.build_arx_controllers({'left': 'can0', 'right': 'can1'}, 'L5')
+    controllers = practice.build_arx_controllers({'left': 'can4', 'right': 'can1'}, 'L5')
     importer.assert_called_once_with('arx5_interface')
     assert config.gravity_compensation and config.background_send_recv
     assert not config.friction_compensation
@@ -137,5 +137,5 @@ def test_arx_uses_sdk_gravity_with_zero_gains_and_native_shutdown(monkeypatch):
 def test_arx_partial_connection_failure_closes_first_controller(monkeypatch):
     first, _, _, _ = fake_arx(monkeypatch, second_failure=True)
     with pytest.raises(RuntimeError, match='second connection failed'):
-        practice.build_arx_controllers({'left': 'can0', 'right': 'can1'}, 'L5')
+        practice.build_arx_controllers({'left': 'can4', 'right': 'can1'}, 'L5')
     first.set_to_damping.assert_called_once()

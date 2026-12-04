@@ -1,7 +1,7 @@
 import time
 from piper_sdk import C_PiperInterface_V3
 
-arm = C_PiperInterface_V3(can_name="can0")
+arm = C_PiperInterface_V3(can_name="can4")
 arm.ConnectPort(piper_init=False)
 
 try:
@@ -11,7 +11,7 @@ try:
             break
         time.sleep(0.1)
     else:
-        raise TimeoutError("No arm status feedback on can0")
+        raise TimeoutError("No arm status feedback on can4")
 
     status = feedback.arm_status
     if status.arm_status.value == 0x01:

@@ -22,7 +22,7 @@ from hardware.safe_exit import damping_exit
 
 
 DEFAULT_CAN_INTERFACES = {
-    "left": "can0",
+    "left": "can4",
     "right": "can1",
 }
 DEFAULT_CAMERA_NAMES = {
@@ -86,7 +86,7 @@ def resolve_arm_can_interfaces(args):
             if len(parts) != 2 or not all(parts):
                 raise ValueError(
                     "--can-interface with --arm both must be a comma-separated pair "
-                    "like 'can0,can1'. You can also use --left-can-interface and "
+                    "like 'can4,can1'. You can also use --left-can-interface and "
                     "--right-can-interface."
                 )
             can_interfaces["left"], can_interfaces["right"] = parts
@@ -902,20 +902,20 @@ def build_parser():
         "--arm",
         choices=["left", "right", "both"],
         default=None,
-        help="Which arm(s) to connect to (default: left, or the task YAML); both defaults to left=can0, right=can1",
+        help="Which arm(s) to connect to (default: left, or the task YAML); both defaults to left=can4, right=can1",
     )
     parser.add_argument(
         "--can-interface",
         default=None,
         help=(
             "Optional CAN interface override. With --arm both, pass "
-            "a comma-separated pair like 'can0,can1'."
+            "a comma-separated pair like 'can4,can1'."
         ),
     )
     parser.add_argument(
         "--left-can-interface",
         default=None,
-        help="CAN interface override for the left arm (default: can0)",
+        help="CAN interface override for the left arm (default: can4)",
     )
     parser.add_argument(
         "--right-can-interface",

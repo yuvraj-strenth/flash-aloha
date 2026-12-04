@@ -12,6 +12,6 @@ or a saved start pose is used.
 | `masking/` | Masking config, camera intrinsics and extrinsics for projected masks | See [`masking/README.md`](masking/README.md) |
 
 Gravity masses and friction terms are not stored here: the ARX tuners
-(`uv run scripts/tune.py gravity L5 can0`, then `friction`) save them in the model's
+(`uv run scripts/tune.py gravity L5 can4`, then `friction`) save them in the model's
 URDF under `src/hardware/arx5-sdk/models/`; see
 [`docs/arm_bringup.md`](../docs/arm_bringup.md#tuning-details).

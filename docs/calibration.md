@@ -27,7 +27,7 @@ before or after the cameras.
 | Checkerboard | Wrist and overhead extrinsics | **10 × 7 inner corners** (11 × 8 squares), square side **20 mm**. One A4 sheet, landscape |
 | Both RealSense cameras connected | All camera steps | Serials already in `cam_config.yaml` |
 | Flat, rigid backing | Both boards | Tape each print to a stiff panel so it cannot bend |
-| Left arm, motor power on | Extrinsics and the start pose | SocketCAN `can0` (for ARX or PiperX) |
+| Left arm, motor power on | Extrinsics and the start pose | SocketCAN `can4` (for ARX or PiperX) |
 | A display | Every step that opens a window | Click the OpenCV window before pressing keys |
 
 Print each board at 100% scale on one A4 sheet in landscape. Do not fit to page.
@@ -83,7 +83,7 @@ passive mode.
 /home/thor/miniforge3/envs/lerobot_env2/bin/python scripts/setup/calibrate_masking.py wrist-camera --arm left
 ```
 
-That opens the arm through `can0` (use `--can-interface` if on another CAN port).
+That opens the arm through `can4` (use `--can-interface` if on another CAN port).
 
 Guide the arm by hand so the wrist camera sees the full checkerboard. Click the
 `Masking calibration` window:
@@ -132,7 +132,7 @@ The camera preview inside this tool opens V4L2 devices such as `/dev/video_left`
 These RealSense cameras are not those devices, so pass `--cameras none` and type
 the keys in the terminal.
 
-For the task you will record (the task YAML supplies the arm and `can0`):
+For the task you will record (the task YAML supplies the arm and `can4`):
 
 ```bash
 uv run scripts/setup/set_up_recording.py --task_name single_arm --cameras none
@@ -143,7 +143,7 @@ in place of `single_arm`. Without `--task_name`, the same tool writes the shared
 `calibration/start_position.npz`:
 
 ```bash
-uv run scripts/setup/set_up_recording.py --arm left --can-interface can0 --cameras none
+uv run scripts/setup/set_up_recording.py --arm left --can-interface can4 --cameras none
 ```
 
 The arm starts in practice mode: position gains are zero and gravity compensation

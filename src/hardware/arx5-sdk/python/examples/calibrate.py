@@ -22,7 +22,7 @@ import arx5_interface as arx5
     help="Print joint positions for this many seconds after calibration. 0 disables.",
 )
 @click.argument("model")  # ARX arm model: X5 or L5
-@click.argument("interface")  # can bus name (can0 etc.)
+@click.argument("interface")  # can bus name (can4 etc.)
 @click.argument("joint_id")
 def calibrate_joint(
     model: str,
@@ -59,7 +59,7 @@ def calibrate_joint(
 
 @click.command()
 @click.argument("model")  # ARX arm model: X5 or L5
-@click.argument("interface")  # can bus name (can0 etc.)
+@click.argument("interface")  # can bus name (can4 etc.)
 def calibrate_gripper(model: str, interface: str):
     robot_config = arx5.RobotConfigFactory.get_instance().get_config(model)
     joint_controller_config = arx5.ControllerConfigFactory.get_instance().get_config(
@@ -75,7 +75,7 @@ def calibrate_gripper(model: str, interface: str):
 
 @click.command()
 @click.argument("model")  # ARX arm model: X5 or L5
-@click.argument("interface")  # can bus name (can0 etc.)
+@click.argument("interface")  # can bus name (can4 etc.)
 def check_motor_movements(model: str, interface: str):
     robot_config = arx5.RobotConfigFactory.get_instance().get_config(model)
     joint_controller_config = arx5.ControllerConfigFactory.get_instance().get_config(

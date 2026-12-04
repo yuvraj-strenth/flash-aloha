@@ -47,11 +47,11 @@ def test_imports_and_factory_are_inert():
 
 
 @pytest.mark.parametrize('config', [
-    {'type': 'other', 'arms': {'left': {'model': 'L5', 'can_interface': 'can0'}}},
-    {'type': 'arx', 'arms': {'left': {'model': 'L5', 'can_interface': 'can0', 'config_path': 'arm.toml'}}},
-    {'type': 'arx', 'arms': {'left': {'model': 'L5', 'can_interface': 'can0'}, 'right': {'model': 'L5', 'can_interface': 'can0'}}},
-    {'type': 'arx', 'arms': {'left': {'model': 'X5', 'can_interface': 'can0'}}},
-    {'type': 'arx', 'arms': {'active': {'model': 'L5', 'can_interface': 'can0'}}}])
+    {'type': 'other', 'arms': {'left': {'model': 'L5', 'can_interface': 'can4'}}},
+    {'type': 'arx', 'arms': {'left': {'model': 'L5', 'can_interface': 'can4', 'config_path': 'arm.toml'}}},
+    {'type': 'arx', 'arms': {'left': {'model': 'L5', 'can_interface': 'can4'}, 'right': {'model': 'L5', 'can_interface': 'can4'}}},
+    {'type': 'arx', 'arms': {'left': {'model': 'X5', 'can_interface': 'can4'}}},
+    {'type': 'arx', 'arms': {'active': {'model': 'L5', 'can_interface': 'can4'}}}])
 def test_invalid_hardware_config(config):
     with pytest.raises(ValueError):
         normalize_hardware_config(config)
@@ -190,7 +190,7 @@ def test_arx_stamps_target_in_native_clock_and_never_homes():
         Arx5JointController=Mock(return_value=controller), JointState=Joint, Gain=Gain)
     sdk.RobotConfigFactory.get_instance().get_config.return_value = robot
     sdk.ControllerConfigFactory.get_instance().get_config.return_value = config
-    arm = ARXAdapter('left', 'L5', 'can0', sdk=sdk)
+    arm = ARXAdapter('left', 'L5', 'can4', sdk=sdk)
     arm.connect()
     controller.set_gain.assert_not_called()
     controller.set_to_damping.reset_mock()
@@ -342,7 +342,7 @@ def test_arx_damping_is_native_and_the_next_target_restores_gains():
     sdk.RobotConfigFactory.get_instance().get_config.return_value = robot
     sdk.ControllerConfigFactory.get_instance().get_config.return_value = SimpleNamespace(
         default_kp=np.ones(6), default_kd=np.ones(6), default_gripper_kp=1., default_gripper_kd=1.)
-    arm = ARXAdapter('left', 'L5', 'can0', sdk=sdk)
+    arm = ARXAdapter('left', 'L5', 'can4', sdk=sdk)
     arm.connect()
     try:
         arm.submit_target([0] * 6 + [.03], interval_s=.02)

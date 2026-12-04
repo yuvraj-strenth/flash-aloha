@@ -24,11 +24,11 @@ from piper_sdk import *
 if __name__ == "__main__":
     # 此处使用can_auto_init=False，手动创建can bus，该实例虽然会将can bus创建在__arm_can中，
     # 但不会自动执行ConnectPort，需要手动执行ConnectPort
-    # 同时can_name虽然会被默认设置为can0，但不会被使用，实际使用的是CreateCanBus中指定的can_name
+    # 同时can_name虽然会被默认设置为can4，但不会被使用，实际使用的是CreateCanBus中指定的can_name
     # Here, `can_auto_init=False` is used to manually create the CAN bus. 
     # Although this instance will create the CAN bus in `__arm_can`, 
     # it will not automatically execute `ConnectPort`; you need to execute `ConnectPort` manually.
-    # Also, although `can_name` will be set to `can0` by default, 
+    # Also, although `can_name` will be set to `can4` by default, 
     # it will not be used. The actual `can_name` used is the one specified in `CreateCanBus`.
     piper = C_PiperInterface_V3(can_auto_init=False)
     piper.CreateCanBus(can_name="/dev/ttyACM0",

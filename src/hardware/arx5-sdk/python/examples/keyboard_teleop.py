@@ -152,7 +152,7 @@ def start_keyboard_teleop(controller: Arx5CartesianController):
 
 @click.command()
 @click.argument("model")  # ARX arm model: X5 or L5
-@click.argument("interface")  # can bus name (can0 etc.)
+@click.argument("interface")  # can bus name (can4 etc.)
 def main(model: str, interface: str):
     robot_config = RobotConfigFactory.get_instance().get_config(model)
     controller_config = ControllerConfigFactory.get_instance().get_config(

@@ -160,7 +160,7 @@ def test_capture_piperx_dispatches_and_releases_teaching_mode(monkeypatch, tmp_p
     events = []
 
     class FakeAdapter:
-        def __init__(self, arm, model, can_interface='can0'):
+        def __init__(self, arm, model, can_interface='can4'):
             events.append(('init', arm, model, can_interface))
 
         def connect(self):
@@ -186,7 +186,7 @@ def test_capture_piperx_dispatches_and_releases_teaching_mode(monkeypatch, tmp_p
             return 6
 
     args = calibrate_masking.build_parser().parse_args(
-        ['wrist-camera', '--arm', 'left', '--backend', 'piperx', '--can-interface', 'can0', '--poses', '3']
+        ['wrist-camera', '--arm', 'left', '--backend', 'piperx', '--can-interface', 'can4', '--poses', '3']
     )
     ok = calibrate_masking.capture_piperx(args, {}, {'wrist_camera': 'video_left'}, {'wrist': tmp_path}, FakeChain())
     assert ok is True

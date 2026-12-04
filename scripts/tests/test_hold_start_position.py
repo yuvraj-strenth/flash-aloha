@@ -36,7 +36,7 @@ class HoldStartPositionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "right"):
                 hold.load_selected_start_positions(
                     path,
-                    {"left": "can0", "right": "can1"},
+                    {"left": "can4", "right": "can1"},
                 )
 
     def test_run_holds_saved_pose_then_interrupt_damps_until_h_and_homes(self):

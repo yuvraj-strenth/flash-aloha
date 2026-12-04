@@ -104,7 +104,7 @@ def start_high_level_replay(controller: Arx5CartesianController, data_file: str)
 
 @click.command()
 @click.argument("model")  # ARX arm model: X5 or L5
-@click.argument("interface")  # can bus name (can0 etc.)
+@click.argument("interface")  # can bus name (can4 etc.)
 def main(model: str, interface: str):
     controller = Arx5CartesianController(model, interface)
 

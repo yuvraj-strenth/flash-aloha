@@ -18,7 +18,7 @@ To run this script successfully, please hang the robot arm upside down, so the g
 
 @click.command()
 @click.argument("model")  # ARX arm model: X5 or L5
-@click.argument("interface")  # can bus name (can0 etc.)
+@click.argument("interface")  # can bus name (can4 etc.)
 def main(model: str, interface: str):
 
     robot_config = arx5.RobotConfigFactory.get_instance().get_config(model)

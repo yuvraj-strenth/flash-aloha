@@ -7,7 +7,7 @@ from piper_sdk import *
 
 # 测试代码
 if __name__ == "__main__":
-    piper = C_PiperInterface_V3("can0",False)
+    piper = C_PiperInterface_V3("can4",False)
     piper.ConnectPort()
     # piper.CrashProtectionConfig(1,1,1,1,1,1)
     piper.CrashProtectionConfig(7,7,7,7,7,7)

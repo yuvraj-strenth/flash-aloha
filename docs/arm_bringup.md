@@ -16,29 +16,29 @@ ls -l /dev/serial/by-id/
 
 | Adapter | What appears | Bring-up method |
 | --- | --- | --- |
-| candleLight USB-CAN | A native CAN interface, commonly `can0` | Native SocketCAN commands below |
+| candleLight USB-CAN | A native CAN interface, commonly `can4` | Native SocketCAN commands below |
 | SLCAN USB-CAN | A serial device such as `/dev/ttyACM0` | `slcand` commands below |
 
 The adapter determines the bring-up method. Interface numbering may change after
 reconnecting adapters. Identify each physical arm's adapter before assigning
-`can0`/`can1` to arm roles. EtherCAT-CAN setups use the separate procedure in the
+`can4`/`can1` to arm roles. EtherCAT-CAN setups use the separate procedure in the
 [ARX SDK README](../src/hardware/arx5-sdk/README.md#ethercat-can-setup).
 
 ## Activate native SocketCAN (candleLight)
 
-Once the intended adapter is identified as `can0`, configure it at **1 Mbit/s**:
+Once the intended adapter is identified as `can4`, configure it at **1 Mbit/s**:
 
 ```bash
-sudo ip link set can0 down
-sudo ip link set can0 type can bitrate 1000000
-sudo ip link set can0 up
-ip -details -statistics link show can0
+sudo ip link set can4 down
+sudo ip link set can4 type can bitrate 1000000
+sudo ip link set can4 up
+ip -details -statistics link show can4
 ```
 
 Check that the interface flags include `UP`, the bitrate is `1000000`, and the
 CAN state is not `BUS-OFF`. Repeat after a reboot or adapter reconnect unless
 the host already configures the interface automatically. For a second arm,
-repeat with its actual interface name, such as `can1`. If `can0` does not exist,
+repeat with its actual interface name, such as `can1`. If `can4` does not exist,
 resolve adapter detection first; `ip link set` configures an existing interface.
 For `BUS-OFF`, check wiring, termination, power and bitrate before restarting.
 
@@ -53,16 +53,16 @@ Install the serial CAN utility once if needed:
 sudo apt-get install can-utils
 ```
 
-For an adapter already registered as `/dev/arxcan0`:
+For an adapter already registered as `/dev/arxcan4`:
 
 ```bash
-sudo slcand -o -f -s8 /dev/arxcan0 can0
-sudo ip link set can0 up
-ip -details -statistics link show can0
+sudo slcand -o -f -s8 /dev/arxcan4 can4
+sudo ip link set can4 up
+ip -details -statistics link show can4
 ```
 
 `-s8` selects 1 Mbit/s. For a new adapter without that symlink, replace
-`/dev/arxcan0` with its identified serial device, for example `/dev/ttyACM0`.
+`/dev/arxcan4` with its identified serial device, for example `/dev/ttyACM0`.
 Configure a second adapter with its own device path and an unused interface
 name such as `can1`; do not launch a duplicate `slcand` for an attached adapter.
 SLCAN's bitrate is set by `slcand`, rather than the native SocketCAN bitrate
@@ -78,8 +78,8 @@ adapter setup and controller gains.
 | Script | What it does |
 | --- | --- |
 | `source arx_setup.sh` | Activates `.venv` and sources `scripts/setup/paths.sh`; run from the repository root |
-| `bash scripts/setup/arx_arms.sh` | Brings up both SLCAN adapters (`/dev/arxcan0` as `can0`, `/dev/arxcan1` as `can1`) |
-| `scripts/setup/activate_arm 0` (or `1`) | Brings native SocketCAN `can0` (or `can1`) up at 1 Mbit/s and prints its status; run with that arm's controller stopped |
+| `bash scripts/setup/arx_arms.sh` | Brings up both SLCAN adapters (`/dev/arxcan4` as `can4`, `/dev/arxcan1` as `can1`) |
+| `scripts/setup/activate_arm 0` (or `1`) | Brings native SocketCAN `can4` (or `can1`) up at 1 Mbit/s and prints its status; run with that arm's controller stopped |
 | `python src/hardware/check_gain.py` | Prints the ARX SDK's default joint and gripper gains for the L5, with example scaled values; it does not connect to an arm |
 
 ## Select the arm in a task YAML and check the SDK
@@ -102,7 +102,7 @@ python -c "import arx5_interface; print(arx5_interface.__file__)"
 ```
 
 If a controller then fails to start or reports no feedback, inspect
-`ip -details -statistics link show can0`: an interface that is `UP` at 1 Mbit/s
+`ip -details -statistics link show can4`: an interface that is `UP` at 1 Mbit/s
 with zero received packets has not received motor replies. Verify that the arm
 has motor power, the adapter is connected to that physical arm, and
 wiring/termination are correct. Use only one controller per CAN interface.
@@ -116,8 +116,8 @@ run the ARX SDK tuners
 is `L5` or `Trossen_L5`. Tune gravity first, then friction, once per physical arm:
 
 ```bash
-uv run scripts/tune.py gravity L5 can0
-uv run scripts/tune.py friction L5 can0
+uv run scripts/tune.py gravity L5 can4
+uv run scripts/tune.py friction L5 can4
 ```
 
 Both tuners enable the motors with zero position gain, and exit puts the arm into
@@ -146,7 +146,7 @@ the hardware directly; the pose is then saved to the shared
 uv run scripts/setup/set_up_recording.py --arm right --can-interface can1
 ```
 
-For two arms, use `--arm both`: left defaults to `can0` and right to `can1`.
+For two arms, use `--arm both`: left defaults to `can4` and right to `can1`.
 Use `--can-interface` (or `--left-can-interface` / `--right-can-interface`) only
 to override those defaults. The camera names follow `--arm`; override them with
 `--cameras`. `--cameras none` opens no cameras; type Space/`y`/`n`/`q` (and `h`

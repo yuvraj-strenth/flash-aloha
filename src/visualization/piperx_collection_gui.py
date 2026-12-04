@@ -202,7 +202,7 @@ class JointHistoryBuffer:
 class PiperXJointShmSource:
     """Non-owning reader for PiperX joint angles and gripper width in POSIX SHM."""
 
-    def __init__(self, can_interface: str = 'can0', role: str = 'left', *,
+    def __init__(self, can_interface: str = 'can4', role: str = 'left', *,
                  max_age_s: float = 0.3, shm_name: str | None = None,
                  clock=time.monotonic):
         self.can_interface = str(can_interface)
@@ -390,7 +390,7 @@ def resolve_gui_config(argv: list[str] | None = None) -> GuiConfig:
     args = parser.parse_args(argv)
 
     task = None if args.no_task_config else _load_task_if_specified(args.task_config)
-    can_interface = 'can0'
+    can_interface = 'can4'
     role = 'left'
     cameras: tuple[str, ...] = ('video_overhead', 'video_left')
     window_sec = DEFAULT_WINDOW_SEC
@@ -448,7 +448,7 @@ def build_parser() -> argparse.ArgumentParser:
         '--no-task-config', action='store_true',
         help='Ignore default task config and rely solely on --can/--role/--cameras',
     )
-    parser.add_argument('--can', default=None, help='SocketCAN interface (default from task or can0)')
+    parser.add_argument('--can', default=None, help='SocketCAN interface (default from task or can4)')
     parser.add_argument('--role', default=None, choices=('left', 'right'), help='Arm role')
     parser.add_argument('--shm-name', default=None, help='Override PiperX joint SHM segment name')
     parser.add_argument(

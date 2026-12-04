@@ -1,6 +1,6 @@
 """Named points and metre/radian TCP controls for a Piper robot.
 
-Use ``with PiperAdapter(can="can0") as arm:`` to manage the CAN connection.
+Use ``with PiperAdapter(can="can4") as arm:`` to manage the CAN connection.
 Cartesian points describe the TCP, with tool axes aligned to the flange and a
 configurable flange-to-TCP offset.
 """
@@ -56,7 +56,7 @@ def _arm_is_teaching(status) -> bool:
 
 class PiperAdapter:
     def __init__(
-        self, can="can0", json_path=None, tcp_offset_m=(0, 0, 0.145),
+        self, can="can4", json_path=None, tcp_offset_m=(0, 0, 0.145),
         rest_on_connect=True,
     ):
         """Connect and enable. Home only when ``rest_on_connect`` is true."""

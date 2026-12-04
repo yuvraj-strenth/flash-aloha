@@ -13,9 +13,9 @@ import numpy as np
 
 @click.command()
 @click.argument("leader_model")  # ARX arm model: X5 or L5
-@click.argument("leader_interface")  # can bus name (can0 etc.)
+@click.argument("leader_interface")  # can bus name (can4 etc.)
 @click.argument("follower_model")  # ARX arm model: X5 or L5
-@click.argument("follower_interface")  # can bus name (can0 etc.)
+@click.argument("follower_interface")  # can bus name (can4 etc.)
 def main(leader_model: str, leader_interface: str, follower_model: str, follower_interface: str):
     np.set_printoptions(precision=3, suppress=True)
     assert(leader_interface != follower_interface)

@@ -725,7 +725,7 @@ def init_arm(is_double_arm=False, kp=None, kd=None, single_arm_can=None, single_
     controller_config.background_send_recv = True
     configure_controller(controller_config)
 
-    left_can = (can_interface_left or "can0") if is_double_arm else (single_arm_can or can_interface_left or "can0")
+    left_can = (can_interface_left or "can4") if is_double_arm else (single_arm_can or can_interface_left or "can4")
     active_label = 'left' if is_double_arm else (single_arm_side or 'left')
     print(f"[ARX] Initializing {active_label} arm on {left_can}")
     arx5_joint_controller_left = arx5.Arx5JointController(robot_config, controller_config, left_can)

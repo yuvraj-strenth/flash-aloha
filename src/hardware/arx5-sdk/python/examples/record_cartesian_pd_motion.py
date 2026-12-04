@@ -8,7 +8,7 @@ The snapshot includes control-computation, CAN-call, aggregate motor-snapshot,
 P/D wrench, task-torque, and final-command timing/signals.
 
 Example:
-    python examples/record_cartesian_pd_motion.py L5 can0 --axis rx
+    python examples/record_cartesian_pd_motion.py L5 can4 --axis rx
 """
 
 from __future__ import annotations

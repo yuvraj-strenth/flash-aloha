@@ -19,9 +19,9 @@ def easeInOutQuad(t):
 
 @click.command()
 @click.argument("model0")  # ARX arm model: X5 or L5
-@click.argument("interface0")  # can bus name (can0 etc.)
+@click.argument("interface0")  # can bus name (can4 etc.)
 @click.argument("model1")  # ARX arm model: X5 or L5
-@click.argument("interface1")  # can bus name (can0 etc.)
+@click.argument("interface1")  # can bus name (can4 etc.)
 def main(model0: str, interface0: str, model1: str, interface1: str):
     np.set_printoptions(precision=3, suppress=True)
     assert(interface0 != interface1)

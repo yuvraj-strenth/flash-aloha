@@ -66,7 +66,7 @@ class RecordEpisodeSingleHelpersTest(unittest.TestCase):
             "camera_names": ["video_left", "video_overhead"],
             "robot_type": "arx",
             "single_arm": False,
-            "can_interface_left": "can0",
+            "can_interface_left": "can4",
             "single_arm_side": "left",
         }
         try:
@@ -80,7 +80,7 @@ class RecordEpisodeSingleHelpersTest(unittest.TestCase):
         self.assertEqual(ctx.robot_type, "arx")
         self.assertTrue(ctx.single_arm)
         self.assertTrue(ctx.deprecated_single_arm_override)
-        self.assertEqual(ctx.can_interface_left, "can0")
+        self.assertEqual(ctx.can_interface_left, "can4")
         self.assertEqual(ctx.qvel_dim, 7)
 
     def test_arx_qvel_includes_gripper_velocity(self):

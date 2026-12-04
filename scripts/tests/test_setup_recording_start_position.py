@@ -195,13 +195,13 @@ class StartPositionSaveTest(unittest.TestCase):
             save_start_position(
                 output_path,
                 locked_states={"left": FakeJointState(left_qpos)},
-                arm_can_interfaces={"left": "can0"},
+                arm_can_interfaces={"left": "can4"},
                 camera_names=["left", "overhead"],
             )
 
             with np.load(output_path, allow_pickle=True) as data:
                 self.assertEqual(data["arms"].tolist(), ["left", "right"])
-                self.assertEqual(data["can_interfaces"].tolist(), ["can0", "can1"])
+                self.assertEqual(data["can_interfaces"].tolist(), ["can4", "can1"])
                 np.testing.assert_allclose(data["left_qpos"], left_qpos)
                 np.testing.assert_allclose(data["right_qpos"], right_qpos)
                 np.testing.assert_allclose(data["qpos"], np.asarray(left_qpos + right_qpos))
@@ -222,7 +222,7 @@ class StartPositionSaveTest(unittest.TestCase):
                     "left": FakeJointState(original_left),
                     "right": FakeJointState(original_right),
                 },
-                arm_can_interfaces={"left": "can0", "right": "can1"},
+                arm_can_interfaces={"left": "can4", "right": "can1"},
                 camera_names=["left", "overhead", "right"],
             )
             save_start_position(
@@ -231,7 +231,7 @@ class StartPositionSaveTest(unittest.TestCase):
                     "left": FakeJointState(measured_left),
                     "right": FakeJointState(measured_right),
                 },
-                arm_can_interfaces={"left": "can0", "right": "can1"},
+                arm_can_interfaces={"left": "can4", "right": "can1"},
                 camera_names=["left", "overhead", "right"],
                 gripper_only=True,
                 source_position_path=source_path,
@@ -257,7 +257,7 @@ class StartPositionSaveTest(unittest.TestCase):
                     locked_states={
                         "left": FakeJointState([1, 2, 3, 4, 5, 6, 0.04])
                     },
-                    arm_can_interfaces={"left": "can0"},
+                    arm_can_interfaces={"left": "can4"},
                     camera_names=["left"],
                     gripper_only=True,
                 )

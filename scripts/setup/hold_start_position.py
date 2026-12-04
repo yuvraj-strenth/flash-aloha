@@ -180,13 +180,13 @@ def build_parser():
         default=None,
         help=(
             "CAN override for one arm; with --arm both, use a pair such as "
-            "can0,can1"
+            "can4,can1"
         ),
     )
     parser.add_argument(
         "--left-can-interface",
         default=None,
-        help="Left-arm CAN interface (default: can0)",
+        help="Left-arm CAN interface (default: can4)",
     )
     parser.add_argument(
         "--right-can-interface",

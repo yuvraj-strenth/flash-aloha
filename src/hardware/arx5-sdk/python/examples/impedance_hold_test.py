@@ -1,7 +1,7 @@
 """Move to a Cartesian pose under operational-space PD, lower stiffness, and hold.
 
 Example:
-    python examples/impedance_hold_test.py X5 can0 \
+    python examples/impedance_hold_test.py X5 can4 \
         --target-pose 0.30 0.00 0.25 0.00 0.00 0.00 \
         --kp 20 20 20 5 5 5 --kd 5 5 5 0.5 0.5 0.5
 """

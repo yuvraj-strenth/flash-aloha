@@ -124,7 +124,7 @@ model raises an unsupported-model error.
 Tune gains interactively from zero at the measured end-effector pose:
 
 ```sh
-PYTHONPATH=python python python/examples/tune_cartesian_pd.py L5 can0
+PYTHONPATH=python python python/examples/tune_cartesian_pd.py L5 can4
 ```
 
 The tuner changes one Kp/Kd axis at a time, can re-anchor the hold pose, shows
@@ -135,7 +135,7 @@ the model default. The saved file is loaded automatically by the restrained
 hardware test:
 
 ```sh
-PYTHONPATH=python python python/examples/impedance_hold_test.py L5 can0 \
+PYTHONPATH=python python python/examples/impedance_hold_test.py L5 can4 \
     --target-pose 0.30 0.00 0.25 0.00 0.00 0.00
 ```
 
@@ -149,7 +149,7 @@ tuner's 50 Hz rate:
 
 ```sh
 PYTHONPATH=python python python/examples/record_cartesian_pd_motion.py \
-    L5 can0 --axis rx
+    L5 can4 --axis rx
 ```
 
 The hybrid-versus-motor-local stiffness comparison supports all existing
@@ -329,13 +329,13 @@ sudo vim /etc/udev/rules.d/arx_can.rules
 ```
 Copy and paste the following, and replace the serial number with yours. If you are registering multiple adapters, you can use other `SYMLINK` names (e.g. `arxcan1`) and make sure the following commands are updated accordingly.
 ```
-SUBSYSTEM=="tty", ATTRS{idVendor}=="16d0", ATTRS{idProduct}=="117e", ATTRS{serial}=="209738924D4D", SYMLINK+="arxcan0"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="16d0", ATTRS{idProduct}=="117e", ATTRS{serial}=="209738924D4D", SYMLINK+="arxcan4"
 ```
 
 Finally, activate CAN connection by: (**the second line should be run every time after connection**)
 ``` sh
 sudo udevadm control --reload-rules && sudo udevadm trigger
-sudo slcand -o -f -s8 /dev/arxcan0 can0 && sudo ifconfig can0 up
+sudo slcand -o -f -s8 /dev/arxcan4 can4 && sudo ifconfig can4 up
 ```
 
 Alternatively, if you want not to run the second line everytime, you can also setup a system service:
@@ -352,7 +352,7 @@ After=network.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'slcand -o -f -s8 /dev/arxcan0 can0 && ip link set can0 up'
+ExecStart=/bin/sh -c 'slcand -o -f -s8 /dev/arxcan4 can4 && ip link set can4 up'
 RemainAfterExit=yes
 
 [Install]
@@ -369,9 +369,9 @@ sudo systemctl status arxcan-setup.service
 ```
 
 ### For adapters using candleLight framework
-After plugging the adapter and running `ip a`, you should immediately find a can interface (usually `can0`). If you only have one arm, simply run 
+After plugging the adapter and running `ip a`, you should immediately find a can interface (usually `can4`). If you only have one arm, simply run 
 ```sh
-sudo ip link set up can0 type can bitrate 1000000
+sudo ip link set up can4 type can bitrate 1000000
 ```
 and you are good to go. You should run it **every time** after connecting a usb-can adapter.
 If you have multiple arms and you want to fix the CAN interface name mapping for each arm, you need to register the adapter to the CAN rules:
@@ -381,7 +381,7 @@ sudo vim /etc/udev/rules.d/arx_can.rules
 ```
 and then append the following line to your `arx_can.rules`. Make sure you've replaced the serial number of your adapter and your desired CAN name.
 ```
-SUBSYSTEM=="net", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="606f", ATTRS{serial}=="0040001E3730511620323746", NAME="can0"
+SUBSYSTEM=="net", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="606f", ATTRS{serial}=="0040001E3730511620323746", NAME="can4"
 ```
 Run the following line to update the changes
 ```sh
@@ -389,7 +389,7 @@ sudo udevadm control --reload-rules && sudo systemctl restart systemd-udevd && s
 ```
 Finally, reconnect your adapter and run (**This line should be run every time after plugging the usb-can adapter**)
 ```sh
-sudo ip link set up can0 type can bitrate 1000000
+sudo ip link set up can4 type can bitrate 1000000
 ```
 
 
@@ -397,15 +397,15 @@ sudo ip link set up can0 type can bitrate 1000000
 
 Arguments for `test_joint_control.py`, `keyboard_teleop.py` and `teach_replay.py`: 
 - (required) model: `X5` (silver and black) or `L5` (all black metal with blue or red LED light). **Choosing the wrong model may lead to dangerous movements!**
-- (required) interface: `can0`, `enx6c1ff70ac436` etc. (run `ip a` to check your interface name)
+- (required) interface: `can4`, `enx6c1ff70ac436` etc. (run `ip a` to check your interface name)
 - (optional) urdf_path `-u`: by default `../models/arx5.urdf`
 
 ```bash
 cd python
-python examples/test_joint_control.py X5 can0 # replace X5 with L5 for the other model 
-python examples/test_bimanual.py # For two X5 arms using can0 and can1, each arm will act the same as test_joint_control.py
-python examples/keyboard_teleop.py X5 can0
-python examples/teach_replay.py X5 can0
+python examples/test_joint_control.py X5 can4 # replace X5 with L5 for the other model 
+python examples/test_bimanual.py # For two X5 arms using can4 and can1, each arm will act the same as test_joint_control.py
+python examples/keyboard_teleop.py X5 can4
+python examples/teach_replay.py X5 can4
 ```
 To use python sdk from other directories, please make sure `./python` is in `$PYTHONPATH` and `./lib/x86_64` or `./lib/aarch64` (depend on your computer system) is in `$LD_LIBRARY_PATH`. 
 

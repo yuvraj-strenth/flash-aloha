@@ -5,7 +5,7 @@ from config.paths import DATA_DIR as _DATA_DIR
 
 DATA_DIR = str(_DATA_DIR)
 ARX_SINGLE_ARM_CAN_BY_SIDE = {
-    'left': 'can0',
+    'left': 'can4',
     'right': 'can1',
 }
 
@@ -27,7 +27,7 @@ def resolve_arx_single_arm_can(task_config):
         return task_config['can_interface_left']
     side = resolve_arx_single_arm_side(task_config)
     if side is None:
-        return task_config.get('can_interface_left', 'can0')
+        return task_config.get('can_interface_left', 'can4')
     return ARX_SINGLE_ARM_CAN_BY_SIDE[side]
 
 

@@ -75,7 +75,7 @@ def test_view_and_replay_resolve_robot_from_the_task():
 def test_tuning_is_gravity_then_friction_on_the_arx_tuners():
     assert list(tune.MODES) == ['gravity', 'friction']
     assert all((ROOT / path).is_file() for path, _ in tune.MODES.values())
-    arx = tune.command(['gravity', 'L5', 'can0'])
-    assert arx[-3:] == [str(ROOT / 'src/hardware/arx5-sdk/python/examples/tune_gravity_compensation.py'), 'L5', 'can0']
+    arx = tune.command(['gravity', 'L5', 'can4'])
+    assert arx[-3:] == [str(ROOT / 'src/hardware/arx5-sdk/python/examples/tune_gravity_compensation.py'), 'L5', 'can4']
     friction = tune.command(['friction', 'L5', 'can1'])
     assert friction[-3:] == [str(ROOT / 'src/hardware/arx5-sdk/python/examples/tune_gripper_friction_compensation.py'), 'L5', 'can1']

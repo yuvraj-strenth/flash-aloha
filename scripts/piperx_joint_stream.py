@@ -90,7 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
         '--task-config', default=None,
         help='Optional PiperX task YAML or task name (e.g. piperx_single) to resolve --can/--role/--hz',
     )
-    parser.add_argument('--can', default=None, help='SocketCAN interface (default: can0)')
+    parser.add_argument('--can', default=None, help='SocketCAN interface (default: can4)')
     parser.add_argument('--role', default=None, choices=('left', 'right'), help='Arm role (default: left)')
     parser.add_argument('--hz', type=float, default=None, help='Polling rate in Hz (default: 100)')
     parser.add_argument('--no-teach', action='store_true', help='Do not enter drag-teach mode')
@@ -104,7 +104,7 @@ def resolve_stream_target(args: argparse.Namespace) -> tuple[str, str, str, floa
     """Resolve (role, model, can_interface, hz) from CLI args and optional task config."""
     role = args.role or 'left'
     model = 'PiperX'
-    can_interface = args.can or 'can0'
+    can_interface = args.can or 'can4'
     hz = 100.0 if args.hz is None else float(args.hz)
 
     if args.task_config is not None:

@@ -22,8 +22,8 @@ uv sync --extra dev && source .venv/bin/activate && source scripts/setup/paths.s
 python -m pytest
 
 # 2. Connect an arm, then tune its gravity and friction compensation
-uv run scripts/tune.py gravity L5 can0              # MODEL INTERFACE
-uv run scripts/tune.py friction L5 can0
+uv run scripts/tune.py gravity L5 can4              # MODEL INTERFACE
+uv run scripts/tune.py friction L5 can4
 
 # 3. Practice: move the arm by hand, then record a motion and replay it (no cameras, nothing saved)
 uv run scripts/practice.py --arm right
@@ -86,10 +86,10 @@ Connect the arm's power and USB-CAN adapter, with arm controllers stopped. Most
 adapters appear as a native CAN interface; bring it up at 1 Mbit/s:
 
 ```bash
-ip -br link                                    # find the interface, commonly can0
-sudo ip link set can0 down
-sudo ip link set can0 type can bitrate 1000000
-sudo ip link set can0 up
+ip -br link                                    # find the interface, commonly can4
+sudo ip link set can4 down
+sudo ip link set can4 type can bitrate 1000000
+sudo ip link set can4 up
 ```
 
 Then match `robot.arms.<left|right>.can_interface` in your task YAML to the adapter.
@@ -120,8 +120,8 @@ recording or inference: hand-guided collection relies on the saved compensation.
 `Trossen_L5`) and the CAN interface. Tune gravity first, then friction.
 
 ```bash
-uv run scripts/tune.py gravity L5 can0         # link masses: the arm should float where you leave it
-uv run scripts/tune.py friction L5 can0        # gripper and joint friction feedforward
+uv run scripts/tune.py gravity L5 can4         # link masses: the arm should float where you leave it
+uv run scripts/tune.py friction L5 can4        # gripper and joint friction feedforward
 ```
 
 Repeat with the other interface (`can1`) for a second arm. Every other option passes
@@ -143,7 +143,7 @@ uv run scripts/practice.py --arm both
 uv run scripts/practice.py --arm right
 ```
 
-Left uses `can0`, right uses `can1`; optional `--can-interface` overrides this
+Left uses `can4`, right uses `can1`; optional `--can-interface` overrides this
 mapping, and `--arx-model` selects `L5` (default) or `Trossen_L5`. Arm and gripper
 gains are zero and the SDK provides gravity compensation. The Python loop only reads
 the arm state, 200 times per second by default (`--controller-fps`).
@@ -523,7 +523,7 @@ and `RawEpisodeBuffer`; encoding stays in camera-server processes. Sampled
 frame IDs, camera/consumer timestamps, capture ordering and retained-frame
 references are preserved. Missing or invalid references fail closed.
 
-For hand-guided demonstrations with the `single_arm` task (left/can0,
+For hand-guided demonstrations with the `single_arm` task (left/can4,
 `video_overhead` and `video_left`, 100 Hz, up to 15 seconds), close the camera
 tuner and run:
 

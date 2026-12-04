@@ -4,7 +4,7 @@
 from piper_sdk import *
 
 if __name__ == "__main__":
-    piper = C_PiperInterface_V3("can0",
+    piper = C_PiperInterface_V3("can4",
                                 start_sdk_gripper_limit=True,
                                 start_sdk_joint_limit=True
                                 )

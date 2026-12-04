@@ -29,7 +29,7 @@ from hardware.safe_exit import ARXDamping, damping_exit
 
 
 DEFAULT_CAN_INTERFACES = {
-    "left": "can0",
+    "left": "can4",
     "right": "can1",
 }
 
@@ -417,7 +417,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Interactively tune ARX arm Kp/Kd motor by motor.")
     parser.add_argument("--model", type=resolve_arx_model, default="L5", help="ARX model name; L5 and Trossen_L5 use their respective SDK profiles. Default: L5.")
     parser.add_argument("--arm", choices=["left", "right"], default="left", help="Arm label for default CAN choice.")
-    parser.add_argument("--can-interface", default=None, help="CAN interface override. Defaults to can0 for left, can1 for right.")
+    parser.add_argument("--can-interface", default=None, help="CAN interface override. Defaults to can4 for left, can1 for right.")
     parser.add_argument("--fps", type=float, default=50.0, help="Calibration command loop frequency.")
     parser.add_argument("--controller-fps", type=float, default=500.0, help="ARX background controller frequency.")
     parser.add_argument("--motor-start", type=int, default=0, help="First motor index to calibrate.")

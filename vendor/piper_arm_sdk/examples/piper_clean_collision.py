@@ -1,7 +1,7 @@
 import time
 from piper_sdk import C_PiperInterface_V3
 
-arm = C_PiperInterface_V3(can_name="can0")
+arm = C_PiperInterface_V3(can_name="can4")
 arm.ConnectPort(piper_init=False)
 
 def codes():

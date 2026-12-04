@@ -246,7 +246,7 @@ class CartesianPDRecordingTest(unittest.TestCase):
             rows.append(row.tolist())
         metadata = build_metadata(
             "L5",
-            "can0",
+            "can4",
             "x",
             np.ones(6),
             np.ones(6),

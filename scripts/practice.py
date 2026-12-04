@@ -93,7 +93,7 @@ def selected_interfaces(args):
     if args.can_interface:
         ports = [port.strip() for port in args.can_interface.split(',')]
         if len(ports) != len(roles) or not all(ports):
-            raise ValueError('--can-interface needs one interface per selected arm (both: can0,can1)')
+            raise ValueError('--can-interface needs one interface per selected arm (both: can4,can1)')
         interfaces.update(zip(roles, ports))
     result = {role: interfaces[role] for role in roles}
     if not all(port.strip() for port in result.values()):
@@ -107,8 +107,8 @@ def build_parser():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--robot', choices=('arx',), default='arx', help='Backend (ARX)')
     parser.add_argument('--arm', choices=('left', 'right', 'both'), default='left', help='Arm selection (default: left)')
-    parser.add_argument('--can-interface', help='Optional override: can0 for one arm or can0,can1 for both')
-    parser.add_argument('--left-can-interface', default='can0')
+    parser.add_argument('--can-interface', help='Optional override: can4 for one arm or can4,can1 for both')
+    parser.add_argument('--left-can-interface', default='can4')
     parser.add_argument('--right-can-interface', default='can1')
     parser.add_argument('--arx-model', choices=('L5', 'Trossen_L5'), default='L5')
     parser.add_argument('--controller-fps', type=float, default=200.0, help='Python update rate (default: 200)')

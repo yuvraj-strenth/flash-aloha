@@ -33,7 +33,7 @@ from piper_sdk.utils import global_area
 
 
 class Piper:
-    def __init__(self, can="can0"):
+    def __init__(self, can="can4"):
         self.can = can
         self.arm = C_PiperInterface_V3(can_name=can,
                                        start_sdk_joint_limit=True,

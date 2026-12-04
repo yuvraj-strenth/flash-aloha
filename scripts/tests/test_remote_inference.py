@@ -57,7 +57,7 @@ def test_native_dry_run_uses_raw_frames_without_episode(tmp_path,monkeypatch,mod
     raw=make_raw(tmp_path/'raw')
     monkeypatch.setenv('FLASH_ALOHA_VIDEO_INDEX_CACHE',str(tmp_path/'index'))
     task=dict(schema_version=1,task=dict(name='test_native'),fps=100,
-        data=dict(directory=str(raw)),robot=dict(type='arx',arms=dict(left=dict(can_interface='can0'))),
+        data=dict(directory=str(raw)),robot=dict(type='arx',arms=dict(left=dict(can_interface='can4'))),
         cameras=dict(names=['video_left','video_overhead']),collection=dict(max_duration_seconds=10),
         training=dict(observations=['qpos'],outputs=['action'],state_dim=7,action_dim=7))
     taskpath=tmp_path/'task.yaml';taskpath.write_text(yaml.safe_dump(task))
@@ -97,7 +97,7 @@ def test_openpi_dry_run_sends_contract_letterboxed_images(tmp_path,monkeypatch,t
     raw=make_raw(tmp_path/'raw')
     monkeypatch.setenv('FLASH_ALOHA_VIDEO_INDEX_CACHE',str(tmp_path/'index'))
     task=dict(schema_version=1,task=dict(name='test_native'),fps=100,
-        data=dict(directory=str(raw)),robot=dict(type='arx',arms=dict(left=dict(can_interface='can0'))),
+        data=dict(directory=str(raw)),robot=dict(type='arx',arms=dict(left=dict(can_interface='can4'))),
         cameras=dict(names=['video_left','video_overhead']),collection=dict(max_duration_seconds=10),
         training=dict(observations=['qpos'],outputs=['action'],state_dim=7,action_dim=7))
     taskpath=tmp_path/'task.yaml';taskpath.write_text(yaml.safe_dump(task))
@@ -234,8 +234,8 @@ def test_native_live_loop_simulated_cleanup_and_exact_recording(monkeypatch, fai
     args=native.build_parser().parse_args(['--no-async_inference','--no_start_position',
         '--max_timesteps','2','--num_rollouts','1','--live_startup_warmup_steps','0','--record_rollout'])
     args.fps=100;args.save_episode=False
-    runtime=SimpleNamespace(task=dict(single_arm=True,single_arm_side='left',single_arm_can='can0',
-        can_interface_left='can0',task_name='test'),cameras=['video_left'],action_dim=7,
+    runtime=SimpleNamespace(task=dict(single_arm=True,single_arm_side='left',single_arm_can='can4',
+        can_interface_left='can4',task_name='test'),cameras=['video_left'],action_dim=7,
         timing=SimpleNamespace(record=lambda *a:None,report_if_due=lambda **kw:None))
     monkeypatch.setattr(native,'PolicyRuntime',lambda *a:runtime)
     # A server that advertises no robot_contract in its metadata.

@@ -5,7 +5,7 @@ measured end-effector pose, and applies gains live. Tuned gains can be saved to
 JSON and loaded by impedance_hold_test.py.
 
 Example:
-    python examples/tune_cartesian_pd.py L5 can0
+    python examples/tune_cartesian_pd.py L5 can4
 """
 
 import curses

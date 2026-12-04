@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
 from config.masking_config import load_masking_config  # noqa: E402
 from utils import masking_calibration as calibration_math  # noqa: E402
 
-DEFAULT_CAN_INTERFACES = {'left': 'can0', 'right': 'can1'}
+DEFAULT_CAN_INTERFACES = {'left': 'can4', 'right': 'can1'}
 WINDOW = 'Masking calibration'
 
 
@@ -129,7 +129,7 @@ def capture_arx(args, setup, arm_config, directories, chain):
 def capture_piperx(args, setup, arm_config, directories, chain):
     """Enable teaching mode on PiperX, capture views, and cleanly release teaching mode."""
     from hardware.backends.piperx import PiperXAdapter
-    can_interface = args.can_interface or DEFAULT_CAN_INTERFACES.get(args.arm, 'can0')
+    can_interface = args.can_interface or DEFAULT_CAN_INTERFACES.get(args.arm, 'can4')
     adapter = PiperXAdapter(args.arm, 'PiperX', can_interface=can_interface)
     adapter.connect()
     print(f'Connected to the {args.arm} PiperX arm on {can_interface}.')
@@ -213,7 +213,7 @@ def build_parser():
     parser.add_argument('--arm', required=True, help='Arm name in the masking config (e.g. left, right)')
     parser.add_argument('--backend', choices=('arx', 'piperx'), default='arx', help='Robot backend (default: arx)')
     parser.add_argument('--masking-config', help='Masking config YAML (default: calibration/masking/masking.yaml)')
-    parser.add_argument('--can-interface', help='ARX CAN interface (default: can0 for left, can1 for right)')
+    parser.add_argument('--can-interface', help='ARX CAN interface (default: can4 for left, can1 for right)')
     parser.add_argument('--model', default='L5', help='ARX SDK model name')
     parser.add_argument('--controller-fps', type=float, default=500.0, help='ARX controller rate')
     parser.add_argument('--poses', type=int, help='Views to capture (default: 15 wrist-camera, 5 overhead)')

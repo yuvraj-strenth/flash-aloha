@@ -8,6 +8,7 @@ real-time joint/gripper SSE telemetry from ``piperx_joint_<role>_<can>`` and
 from __future__ import annotations
 
 from collections import deque
+import errno
 from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -404,18 +405,45 @@ class _QuietThreadingHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
+def _bind_http_server(host: str, port: int, handler_cls, *, attempts: int = 20):
+    """Bind ``port``, or the next free port when that address is already in use.
+
+    ``port`` 0 still asks the OS for any free port.
+    """
+    start = int(port)
+    if start == 0:
+        return _QuietThreadingHTTPServer((host, 0), handler_cls)
+    last_error = None
+    for candidate in range(start, start + attempts):
+        try:
+            return _QuietThreadingHTTPServer((host, candidate), handler_cls)
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE:
+                raise
+            last_error = exc
+            print(
+                f'[PiperX GUI] Port {candidate} is in use, trying {candidate + 1}',
+                flush=True,
+            )
+    raise last_error
+
+
 def create_server(
     config: GuiConfig,
     *,
     host: str = '127.0.0.1',
-    port: int = 8765,
+    port: int = 8768,
     urdf_path: Path | str | None = None,
 ) -> tuple[ThreadingHTTPServer, PiperXWebRuntime, str]:
     """Create and start the background SHM runtime + HTTP server without blocking."""
     runtime = PiperXWebRuntime(config, urdf_path=urdf_path)
     runtime.start()
     handler_cls = partial(_RequestHandler, runtime=runtime)
-    server = _QuietThreadingHTTPServer((host, int(port)), handler_cls)
+    try:
+        server = _bind_http_server(host, int(port), handler_cls)
+    except BaseException:
+        runtime.close()
+        raise
     actual_port = int(server.server_address[1])
     display_host = '127.0.0.1' if host in ('0.0.0.0', '') else host
     url = f'http://{display_host}:{actual_port}'

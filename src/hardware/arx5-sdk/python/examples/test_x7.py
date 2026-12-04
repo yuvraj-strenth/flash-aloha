@@ -20,7 +20,7 @@ def easeInOutQuad(t):
 
 def main():
     np.set_printoptions(precision=3, suppress=True)
-    x7_left = arx5.Arx5JointController("X7Left", "can0")
+    x7_left = arx5.Arx5JointController("X7Left", "can4")
     x7_left_config = x7_left.get_robot_config()
     # x7_left = arx5.Arx5JointController("X7Left", "can1")
     # x7_left.set_log_level(arx5.LogLevel.DEBUG)
@@ -41,7 +41,7 @@ def main():
         print(ee_pose, joint_state.pos())
         time.sleep(0.1)
 
-    # arx5_0 = arx5.Arx5JointController("X7Left", "can0")
+    # arx5_0 = arx5.Arx5JointController("X7Left", "can4")
     # arx5_1 = arx5.Arx5JointController("X5", "can1")
     # robot_config = arx5_0.get_robot_config()
     # controller_config = arx5_0.get_controller_config()

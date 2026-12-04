@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Gravity and friction compensation tuning: the first step with a newly set up arm.
 
-    uv run scripts/tune.py gravity L5 can0              # link masses
-    uv run scripts/tune.py friction L5 can0             # gripper and joint friction terms
+    uv run scripts/tune.py gravity L5 can4              # link masses
+    uv run scripts/tune.py friction L5 can4             # gripper and joint friction terms
 
 Tune gravity first, then friction, once per physical arm. Every argument after the
 mode passes to the ARX SDK tuner unchanged (MODEL INTERFACE). Live tuning enables the

@@ -177,7 +177,7 @@ def test_task_resolves_role_camera_rate_and_start_pose():
     assert ctx.camera_names == ['video_left']
     assert ctx.fps == 100 and ctx.max_timesteps == 1500  # 15 s task limit
     assert ctx.start_position_path == recorder.DEFAULT_START_POSITION_PATH
-    assert ctx.hardware_config['arms']['left']['can_interface'] == 'can0'
+    assert ctx.hardware_config['arms']['left']['can_interface'] == 'can4'
     assert ctx.robot_contract['arms']['left']['model'] == 'L5'
     assert recorder.resolve_run_context(arguments('--start-position', '/tmp/custom.npz')).start_position_path == '/tmp/custom.npz'
     with pytest.raises(SystemExit):
@@ -187,7 +187,7 @@ def test_task_resolves_role_camera_rate_and_start_pose():
 def test_connects_each_role_to_its_interface_in_native_order(sdk):
     ctx = recorder.resolve_run_context(arguments('--no-start-position', task='arx_bimanual'))
     backend = recorder.ARXBackend(ctx)
-    assert [arm.interface for arm in sdk.controllers] == ['can0', 'can1']
+    assert [arm.interface for arm in sdk.controllers] == ['can4', 'can1']
     sdk.controllers[0].positions[:] = .1
     sdk.controllers[1].positions[:] = .2
     qpos, qvel = backend.read_state()
@@ -577,7 +577,7 @@ def test_inference_and_action_replay_controllers_start_with_friction_feedforward
     direct.init_arm(is_double_arm=True)
     assert [arm.config.friction_compensation for arm in sdk.controllers] == [False, False]
     sdk.controllers.clear()
-    adapter = ARXAdapter('left', 'L5', 'can0', sdk=sdk)
+    adapter = ARXAdapter('left', 'L5', 'can4', sdk=sdk)
     adapter.connect()
     try:
         assert sdk.controllers[0].config.friction_compensation is False
@@ -591,7 +591,7 @@ def test_setup_and_dagger_use_friction_feedforward_only_while_the_arm_is_hand_gu
     if setup_dir not in sys.path:
         sys.path.insert(0, setup_dir)
     import set_up_recording as setup
-    arm = Controller(None, SimpleNamespace(), 'can0')
+    arm = Controller(None, SimpleNamespace(), 'can4')
     snapshot = recorder.arx_tracking_gain_snapshot(SimpleNamespace(
         default_kp=TRACKING_KP, default_kd=TRACKING_KD, default_gripper_kp=ACTIVE_KP[6], default_gripper_kd=ACTIVE_KD[6]))
     direct.apply_gain_mode({'left': arm}, {'left': snapshot}, False, zero_gains=True)

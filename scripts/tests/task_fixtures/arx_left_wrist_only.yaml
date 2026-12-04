@@ -9,7 +9,7 @@ robot:
   arms:
     left:
       model: L5
-      can_interface: can0
+      can_interface: can4
       command_timeout_s: 1.0
       max_feedback_age_s: 0.1
 cameras:

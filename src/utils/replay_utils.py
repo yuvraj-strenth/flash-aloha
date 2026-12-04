@@ -81,7 +81,7 @@ def interpolate_fill_in(actions):
 def robot_interfaces(robot_type, task_config, is_dual_arm):
     if robot_type == "arx":
         left = (
-            task_config.get("can_interface_left", "can0")
+            task_config.get("can_interface_left", "can4")
             if is_dual_arm
             else resolve_arx_single_arm_can(task_config)
         )
@@ -421,7 +421,7 @@ def save_tracking_plots(task_name, episode_idx, tick_delay, is_dual_arm, trackin
 
 def replay_arx_actions(action_list, action_v_list=None, is_dual_arm=False, task_name=None, episode_idx=None,
                        dt=DT, replay_source="processed", use_fill_in=False, plot_tracking=True,
-                       left_can="can0", right_can="can1", kp=None, kd=None,
+                       left_can="can4", right_can="can1", kp=None, kd=None,
                        single_arm_side=None, plot_torque_minus_gravity=False):
     import arx5_interface as arx5
 

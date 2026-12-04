@@ -39,7 +39,7 @@ from config.masking_config import load_masking_config  # noqa: E402
 from utils.masking_tuner import MaskTuner  # noqa: E402
 
 WINDOW = 'Masking tuner'
-DEFAULT_CAN_INTERFACES = {'left': 'can0', 'right': 'can1'}
+DEFAULT_CAN_INTERFACES = {'left': 'can4', 'right': 'can1'}
 
 
 class EpisodeSource:
