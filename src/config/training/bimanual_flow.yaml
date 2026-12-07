@@ -11,7 +11,7 @@ model:
   same_backbones: false
   hidden_dim: 256
   unet_depth: 3
-  # Predicted actions per chunk (128 = 1.28 s at 100 Hz). Owned here, not by the
+  # Predicted actions per chunk (128 = 2.13 s at 60 Hz). Owned here, not by the
   # task; inference takes it from the checkpoint and rejects any other length.
   # Must be a multiple of 2**unet_depth (8).
   chunk_size: 128

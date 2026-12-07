@@ -441,8 +441,8 @@ after the first:
 | `--action_lookahead N` | 10 | at each chunk boundary, the new chunk starts at its action `N` instead of action 0 |
 | `--gripper_lookahead M` | 5 | the gripper is read a further `M` actions ahead, at `N + M` |
 
-Both are counted in actions, so at 100 Hz the defaults are 100 ms for the arm and
-150 ms for the gripper. They are
+Both are counted in actions, so at 60 Hz the defaults are 167 ms for the arm and
+250 ms for the gripper. They are
 command-line options, passed through by `run.py`:
 
 ```bash
@@ -524,7 +524,7 @@ frame IDs, camera/consumer timestamps, capture ordering and retained-frame
 references are preserved. Missing or invalid references fail closed.
 
 For hand-guided demonstrations with the `single_arm` task (left/can4,
-`video_overhead` and `video_left`, 100 Hz, up to 15 seconds), close the camera
+`video_overhead` and `video_left`, 60 Hz, up to 15 seconds), close the camera
 tuner and run:
 
 ```bash

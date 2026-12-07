@@ -1,8 +1,8 @@
-# Example task: one PiperX arm over SocketCAN, two cameras, 100 Hz.
+# Example task: one PiperX arm over SocketCAN, two cameras, 60 Hz.
 schema_version: 1
 task:
   name: piperx_single
-control_freq: 100
+control_freq: 60
 data:
   directory: ../../../data/piperx_single
 robot:

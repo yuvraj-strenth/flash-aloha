@@ -61,6 +61,10 @@ def solve_wrist_camera(T_base_ee, T_camera_board):
     if eigenvalues.min() < 1e-12:
         raise ValueError('Hand-eye calibration needs arm rotations about at least two different axes')
     rotation = eigenvectors @ np.diag(eigenvalues ** -0.5) @ eigenvectors.T @ M.T
+    if np.linalg.det(rotation) < 0:
+        raise ValueError(
+            'Hand-eye calibration produced a mirrored rotation. The arm poses and the '
+            'checkerboard pictures do not describe one camera fixed on the gripper.')
     left = np.vstack([A[:3, :3] - np.eye(3) for A, _ in motions])
     right = np.concatenate([rotation @ B[:3, 3] - A[:3, 3] for A, B in motions])
     T = np.eye(4)

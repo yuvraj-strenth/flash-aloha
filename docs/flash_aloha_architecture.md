@@ -105,7 +105,7 @@ flowchart TD
 
 ### **4.2 What this repository does with cameras**
 
-**Recordings stay at the camera’s native pixels. Nothing in collection bakes a resize, a color conversion, or a hand mask into the video. Training and inference apply the shared preprocessor in** `src/contracts/standard_image_processing.py` **to those pixels. Example tasks (**`single_arm`**,** `bimanual`**) declare a 100 Hz action rate, which is faster than the paper’s 50 Hz table tasks.** `single_arm` **uses** `video_overhead` **and** `video_left`**.** `bimanual` **adds** `video_right`**.**
+**Recordings stay at the camera’s native pixels. Nothing in collection bakes a resize, a color conversion, or a hand mask into the video. Training and inference apply the shared preprocessor in** `src/contracts/standard_image_processing.py` **to those pixels. Example tasks (**`single_arm`**,** `bimanual`**) declare a 60 Hz action rate, the same rate as the RealSense color streams and faster than the paper’s 50 Hz table tasks.** `single_arm` **uses** `video_overhead` **and** `video_left`**.** `bimanual` **adds** `video_right`**.**
 
 ```mermaid
 flowchart LR
@@ -180,6 +180,7 @@ flowchart LR
 ### **5.2 Geometry used in the paper**
 
 ```mermaid
+ase
 flowchart TD
   q["<b>Measured joint vector q of both arms</b>"] --> fk["<b>Forward kinematics: end-effector pose in each arm base</b>"]
   calib["<b>Camera calibration: overhead-to-base, and wrist-camera-to-end-effector</b>"] --> proj["<b>Project handle polygons into each image</b>"]
@@ -275,7 +276,7 @@ flowchart TD
 - **Passive while demonstrating. Position and damping gains are zero. Gravity compensation stays on. Friction feedforward is on only while the operator is moving the arm or the gripper by hand, and off while the arm holds, homes, or replays.**
 - **Absolute actions only. Recorded targets are SDK joint radians and gripper width in metres. Relative-action training is rejected by** `action_contract`**.**
 - **Native video. Encoding runs in the camera server. The control loop stores frame ids, not a second copy of the pixels and not a resized preview. Masks and letterboxing happen later.**
-- **One rate. The task YAML declares** `control_freq` **(100 Hz on the example tasks). Episodes store that rate. Training and inference refuse a checkpoint whose rate does not match.**
+- **One rate. The task YAML declares** `control_freq` **(60 Hz on the example tasks). Episodes store that rate. Training and inference refuse a checkpoint whose rate does not match.**
 - **No gaps inside a training sequence. A dropped stretch of frames ends a sequence. The loader will not build a chunk that steps across a hole (**`sequence_contract`**).**
 - **Review replay. Before saving,** `r` **plays the take on the arm at the recorded rate with the session’s joint gains. That is the paper’s “catch tracking failures at collection time,” built into the recorder keys.**
 - **Fail closed. Stale camera frames, skewed cameras, or a late joint read abort the sample. The pipeline does not invent a timestamp from the nominal FPS and does not substitute a newer frame.**

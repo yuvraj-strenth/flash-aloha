@@ -72,6 +72,14 @@ def test_hand_eye_and_base_solvers_recover_known_transforms():
     assert close(average, T_overhead_base, 1e-9, 1e-6) and len(individual) == len(boards)
     with pytest.raises(ValueError, match='at least three'):
         math.solve_wrist_camera(arm_poses[:2], boards[:2])
+    # Unrelated arm and board motions have no rigid camera. Seed 2 is a known case
+    # whose least-squares rotation is a reflection rather than a camera pose.
+    def random_pose(index):
+        rng = np.random.default_rng(2 * 100 + index)
+        return pose(rng.normal(size=3), rng.normal(size=3) * 0.3)
+    with pytest.raises(ValueError, match='mirrored rotation'):
+        math.solve_wrist_camera([random_pose(i) for i in range(6)],
+                                [random_pose(i + 20) for i in range(6)])
     # Averaging is a mean in translation and on the rotation manifold.
     half = math.average_transforms([pose([0, 0, 0.2], [0, 0, 0]), pose([0, 0, 0.4], [0.2, 0, 0])])
     assert close(half, pose([0, 0, 0.3], [0.1, 0, 0]), 1e-9, 1e-6)

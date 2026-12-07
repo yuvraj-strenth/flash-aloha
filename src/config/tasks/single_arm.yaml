@@ -1,10 +1,10 @@
-# Example task: one ARX arm, two cameras, 100 Hz.
+# Example task: one ARX arm, two cameras, 60 Hz.
 # For two arms use the arm block style of bimanual.yaml. See README.md in this
 # directory for every field.
 schema_version: 1
 task:
   name: single_arm
-control_freq: 100
+control_freq: 60
 data:
   directory: ../../../data/single_arm
 robot:

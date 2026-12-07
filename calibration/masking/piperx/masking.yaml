@@ -8,8 +8,9 @@ calibration:
   # Width and height of the images the intrinsics were calibrated at. Masks are drawn at
   # whatever resolution the policy uses: the intrinsics are rescaled to it.
   image_size: [640, 480]
-  # AgileX Piper / PiperX URDF (from agilexrobotics/piper_ros).
-  urdf: ../../urdf/piper_description.urdf
+  # PiperX kinematics. The original piper_description.urdf is a different arm and
+  # must not be used to pose this gripper.
+  urdf: ../../urdf/agx_arm_urdf/piper_x_with_gripper.urdf
   links: {wrist: link6, end_effector: gripper_base}
   joints_per_arm: 6            # each arm's state is these joints followed by its gripper
   overhead_camera:

@@ -8,8 +8,8 @@ Two examples are included:
 
 | File | Setup |
 | --- | --- |
-| [`single_arm.yaml`](single_arm.yaml) | One ARX arm (left, `can4`), two cameras, 100 Hz |
-| [`bimanual.yaml`](bimanual.yaml) | Two ARX arms (`can4`, `can1`), three cameras, 100 Hz |
+| [`single_arm.yaml`](single_arm.yaml) | One ARX arm (left, `can4`), two cameras, 60 Hz |
+| [`bimanual.yaml`](bimanual.yaml) | Two ARX arms (`can4`, `can1`), three cameras, 60 Hz |
 
 A task has one or two arms: copy the arm block you need. Tasks are
 selected by name (the file's stem) or by path (`--task-config`). To keep your own task
@@ -22,7 +22,7 @@ files outside the repository and still select them by name, list their directori
 schema_version: 1
 task:
   name: my_task              # must equal the file name
-control_freq: 100            # sample and action rate in Hz, for collection, training and execution
+control_freq: 60             # sample and action rate in Hz, for collection, training and execution
 data:
   directory: ../../../data/my_task
 robot:
