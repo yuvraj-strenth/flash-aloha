@@ -47,7 +47,7 @@ LOGGER_CODEC = 'libx264'
 
 
 def load_cam_config(path):
-    """Roles and the color rate. Empty serials are refused."""
+    """Roles and color rates. Empty serials are refused."""
     document = yaml.safe_load(Path(path).read_text()) or {}
     cameras = document.get('cameras') or {}
     unknown = set(cameras) - set(ROLE_TO_STREAM)
@@ -55,6 +55,12 @@ def load_cam_config(path):
         raise ValueError(
             f'{path} cameras must be a non-empty subset of {sorted(ROLE_TO_STREAM)}, '
             f'got {sorted(cameras)}')
+    fps = float(document.get('fps', 30))
+    if not np.isfinite(fps) or fps <= 0:
+        raise ValueError(f'{path} fps must be positive, got {fps}')
+    camera_fps = document.get('camera_fps', {})
+    if not isinstance(camera_fps, dict) or set(camera_fps) - set(cameras):
+        raise ValueError(f'{path} camera_fps must map configured camera roles to rates')
     specs = []
     for role, stream in ROLE_TO_STREAM.items():
         if role not in cameras:
@@ -62,10 +68,13 @@ def load_cam_config(path):
         serial = str(cameras[role] or '').strip()
         if not serial:
             raise ValueError(f'{path} has no serial number for {role}')
-        specs.append({'role': role, 'serial': serial, 'stream': stream})
-    fps = float(document.get('fps', 30))
-    if fps <= 0:
-        raise ValueError(f'{path} fps must be positive, got {fps}')
+        spec = {'role': role, 'serial': serial, 'stream': stream}
+        if role in camera_fps:
+            rate = camera_fps[role]
+            if isinstance(rate, bool) or not isinstance(rate, int) or rate <= 0:
+                raise ValueError(f'{path} camera_fps.{role} must be a positive integer, got {rate!r}')
+            spec['fps'] = rate
+        specs.append(spec)
     return specs, fps
 
 
@@ -226,7 +235,7 @@ def _start_color_pipeline(rs, serial, width, height, fps):
             continue
         return pipeline, convert_to_bgr
     raise RuntimeError(
-        f'{serial} has no {width}x{height} color stream at {fps:g} fps ({last_error})')
+        f'Could not start {serial} at {width}x{height} color/{fps:g} fps ({last_error})')
 
 
 def color_capture_size():
@@ -246,11 +255,11 @@ def serial_for_camera(camera_name, config_path=None):
         raise ValueError(
             f'No RealSense is configured for camera {camera_name!r}. This rig captures {known}.')
     specs, fps = load_cam_config(config_path or DEFAULT_CONFIG)
-    serial = next((spec['serial'] for spec in specs if spec['role'] == role), None)
-    if serial is None:
+    spec = next((spec for spec in specs if spec['role'] == role), None)
+    if spec is None:
         raise ValueError(
             f'Camera role {role!r} ({camera_name}) is not configured in {config_path or DEFAULT_CONFIG}.')
-    return serial, fps
+    return spec['serial'], spec.get('fps', fps)
 
 
 class RealSenseColorCapture:
@@ -320,6 +329,12 @@ def _publish_loop(spec, width, height, fps, stop, *, use_robologger=True):
             try:
                 frames = pipeline.wait_for_frames(500)
             except RuntimeError as exc:
+                if stop.is_set():
+                    break
+                if not str(exc).startswith("Frame didn't arrive within"):
+                    raise RuntimeError(
+                        f"{spec['role']} ({spec['serial']}) color stream failed: {exc}. "
+                        'Check the USB connection and restart the camera server.') from exc
                 now_warn = time.monotonic()
                 if now_warn - last_warn_at >= 5.0:
                     print(f"[RealSense] {spec['role']} waiting for frames: {exc}", flush=True)
@@ -359,9 +374,13 @@ def _publish_loop(spec, width, height, fps, stop, *, use_robologger=True):
             if writer is not None:
                 writer.close()
         finally:
-            pipeline.stop()
-            if buffer is not None:
-                buffer.cleanup()
+            try:
+                pipeline.stop()
+            except RuntimeError as exc:
+                print(f"[RealSense] {spec['role']} pipeline cleanup: {exc}", flush=True)
+            finally:
+                if buffer is not None:
+                    buffer.cleanup()
 
 
 def list_devices():
@@ -401,7 +420,8 @@ def main(argv=None):
 
     def _run(spec, width, height):
         try:
-            _publish_loop(spec, width, height, fps, stop, use_robologger=args.use_robologger)
+            _publish_loop(spec, width, height, spec.get('fps', fps), stop,
+                          use_robologger=args.use_robologger)
         except Exception as exc:
             errors.append(exc)
             print(f"[RealSense] {spec['role']} stopped: {exc}", flush=True)

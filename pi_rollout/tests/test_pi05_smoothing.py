@@ -97,7 +97,7 @@ class _FakeOpenPIClient:
             "model_family": "openpi",
             "request_schema": "openpi",
             "task_name": "piperx_single",
-            "fps": 100.0,
+            "fps": 60.0,
             "action_dim": 7,
             "state_dim": 7,
             "action_horizon": 50,

@@ -1,4 +1,5 @@
 """The optional masking tuner: edits, rendering, saving and the episode source. Offline, no robot."""
+from copy import deepcopy
 import sys
 from pathlib import Path
 
@@ -63,6 +64,91 @@ def test_corner_selection_scaling_and_step(config):
         MaskTuner('prioproceptive', config)
 
 
+@pytest.mark.parametrize('edge', range(4))
+@pytest.mark.parametrize('reverse', [False, True])
+@pytest.mark.parametrize('plane', ['xy', 'xz'])
+def test_move_side_inward_and_outward_moves_only_its_endpoints(config, edge, reverse, plane):
+    tuner = MaskTuner('end_effector', config, step=0.02)
+    corners = np.array([[0., 0., 0.], [1., 0., 0.], [1., 1., 0.], [0., 1., 0.]])
+    if plane == 'xz':
+        corners = corners[:, [0, 2, 1]]
+    if reverse:
+        corners = corners[::-1].copy()
+    tuner.selected['corners'] = corners.tolist()
+    other_projects = deepcopy(tuner.projects[1:])
+    for _ in range(edge + 1):
+        tuner.select_edge()
+    indices = [edge, (edge + 1) % 4]
+    untouched = [index for index in range(4) if index not in indices]
+    midpoint = corners[indices].mean(axis=0)
+    direction = corners.mean(axis=0) - midpoint
+    direction /= np.linalg.norm(direction)
+
+    tuner.move_edge(2)
+    inward = np.asarray(tuner.selected['corners'])
+    np.testing.assert_allclose(inward[indices], corners[indices] + direction * 0.04, atol=1e-6)
+    np.testing.assert_array_equal(inward[untouched], corners[untouched])
+    assert tuner.projects[1:] == other_projects
+    assert f'side {edge + 1}/4' in tuner.describe()
+
+    tuner.move_edge(-2)
+    np.testing.assert_allclose(tuner.selected['corners'], corners, atol=1e-6)
+    tuner.move_edge(-2)
+    np.testing.assert_allclose(np.asarray(tuner.selected['corners'])[indices],
+                               corners[indices] - direction * 0.04, atol=1e-6)
+
+
+def test_side_keys_and_selection_modes(config):
+    tuner = MaskTuner('end_effector', config)
+    original = np.array(tuner.selected['corners'])
+    press = lambda key: tune_masking.handle_key(ord(key), tuner, object(), None)
+    press('i')  # moving a side requires selecting one
+    np.testing.assert_array_equal(tuner.selected['corners'], original)
+    press('e')
+    assert tuner.edge == 0 and tuner.corner is None
+    press('i')
+    assert not np.allclose(tuner.selected['corners'], original)
+    press('o')
+    np.testing.assert_allclose(tuner.selected['corners'], original, atol=1e-6)
+    for _ in range(4):
+        press('e')
+    assert tuner.edge == 0
+    tuner.move('z', 1)
+    np.testing.assert_allclose(np.asarray(tuner.selected['corners'])[:2, 2], original[:2, 2] + tuner.step)
+    np.testing.assert_array_equal(np.asarray(tuner.selected['corners'])[2:], original[2:])
+    press('c')
+    assert tuner.edge is None and tuner.corner == 0
+    press('e')
+    assert tuner.edge == 0 and tuner.corner is None
+    press(']')
+    assert tuner.edge is None and tuner.corner is None
+
+
+@pytest.mark.parametrize('corners', [
+    [[0, 0, 0], [0, 0, 0], [1, 1, 0]],  # zero-length side
+    [[0, 0, 0], [1, 0, 0], [2, 0, 0]],  # collapsed polygon
+])
+def test_degenerate_sides_do_not_crash_or_change(config, corners):
+    tuner = MaskTuner('end_effector', config)
+    tuner.selected['corners'] = corners
+    original = np.array(corners)
+    tuner.select_edge()
+    tuner.move_edge(1)
+    np.testing.assert_array_equal(tuner.selected['corners'], original)
+
+
+def test_selected_side_has_a_thicker_highlight(config, monkeypatch):
+    tuner = MaskTuner('end_effector', config)
+    polygon = np.array([[50, 50], [150, 50], [150, 120], [50, 120]])
+    monkeypatch.setattr(tuner.masker, '_project_operation',
+                        lambda *args: {'video_overhead': [polygon]})
+    before = tuner.render(images(), REACHING, scale=1)
+    tuner.select_edge()
+    after = tuner.render(images(), REACHING, scale=1)
+    assert not np.array_equal(before[24 + 48, W + 100], after[24 + 48, W + 100])
+    np.testing.assert_array_equal(after[24 + 48, W + 100], [0, 255, 255])
+
+
 def test_render_shows_every_camera_with_the_mask_dimmed(config):
     tuner = MaskTuner('end_effector', config)
     frames = images()
@@ -99,6 +185,19 @@ def test_saving_writes_a_valid_config_and_updates_every_strategy_that_shares_the
     assert moved['strategies']['end_effector'][0]['project']['corners'][0][2] == pytest.approx(-0.12)
     assert Path(yaml.safe_load(elsewhere.read_text())['calibration']['arms']['left']['intrinsics']).is_absolute()
     assert Masker('end_effector', elsewhere).is_projected
+
+
+def test_repeated_side_edits_save_to_the_same_source_file(config):
+    tuner = MaskTuner('end_effector', config)
+    tuner.select_edge()
+    for _ in range(2):
+        tuner.move_edge(1)
+        expected = deepcopy(tuner.selected['corners'])
+        tuner.save(config)
+        saved = load_masking_config(config)
+        for strategy in ('end_effector', 'end_effector_and_prioproceptive'):
+            assert saved['strategies'][strategy][0]['project']['corners'] == expected
+        assert not tuner.changed
 
 
 def test_keys_drive_the_tuner_and_the_episode_source(config, tmp_path):

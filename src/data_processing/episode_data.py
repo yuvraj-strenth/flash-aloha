@@ -209,7 +209,7 @@ class Episode(Group):
         task_metadata = read_json(task_metadata_path).get('metadata', {}) if task_metadata_path.exists() else {}
         self.control = control = zarr.open_group(str(self.directory / 'control.zarr'), mode='r')
         require_absolute_actions(manifest, manifest.get('metadata', {}), control.attrs)
-        count = len(control['timestamps'])
+        count = control['timestamps'].shape[0]
         if manifest.get('sample_count') != count:
             raise ValueError('Raw sample count differs from manifest')
         stamps = np.asarray(control['timestamps'], dtype=np.float64)

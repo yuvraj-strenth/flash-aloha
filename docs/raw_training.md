@@ -8,6 +8,49 @@ chunk durations retain the existing shared collection/training/inference contrac
 The specialized route recipes and external OpenPI trainers retain their own
 input formats; this change adds raw support to the standard trainer.
 
+To create a local LeRobot v2.1 dataset for OpenPI from PiperX recordings, run
+the following from `pi_training/`:
+
+```bash
+uv run examples/piperx/convert_to_lerobot_dataset.py \
+  --data-dir ../data/piperx_single \
+  --repo-id <namespace>/piperx-single
+```
+
+The output is stored under LeRobot's local dataset home and is not uploaded.
+The converter uses the shared exact-frame reader and timing audit; incomplete
+or misaligned recordings are listed and skipped, never marked valid or repaired.
+Source timestamps are retained, camera images remain at native resolution, and
+no FPS-based frame matching or resizing is performed.
+
+To copy an existing local LeRobot dataset with PiperX calibration masks applied
+to its camera videos, run this from `pi_training/`:
+
+```bash
+uv run examples/piperx/convert_to_masked_dataset.py \
+  --source-dir /path/to/lerobot/dataset \
+  --repo-id <namespace>/piperx-single-masked \
+  --masking-strategy end_effector
+```
+
+Choose a strategy defined in
+[`calibration/masking/piperx/masking.yaml`](../calibration/masking/piperx/masking.yaml).
+The converter preserves state, action, task, timestamps, and episode boundaries,
+and writes a new local dataset without uploading or overwriting data. The source
+camera feature names must end in the calibrated names `video_overhead` and
+`video_left`. It validates source timing with a half-frame tolerance to allow
+capture timestamp jitter while retaining the original timestamps.
+
+Both PiperX exporters save their playback `tolerance_s` in `meta/info.json`
+(half a frame period: 0.008333333 seconds at 60 FPS). The local LeRobot trainer
+in `lerobot_env2` uses this declaration when `--tolerance_s` is omitted; an
+explicit flag takes precedence. Datasets without the declaration retain the
+trainer's 0.0001-second default. The v2.1-to-v3.0 converter preserves the field.
+This tolerance checks exported video playback times. It does not change the
+raw recorder's timestamps, exact consumer frame references, or freshness/skew
+and alignment checks. Other LeRobot installations need the same metadata
+support or the explicit `--tolerance_s` value used by the exporter.
+
 The reader expects finalized `manifest.json`, `alignment_report.json`,
 `control.zarr`, camera timing sidecars and each camera's `*.zarr/main.mp4`.
 It discovers raw stream directories recursively. If a dataset root contains raw

@@ -18,6 +18,7 @@ for example, ACT's CHW [0, 1] output is not OpenPI's final model input format.
 | Standard ACT/Flow | `training_utils.EpisodicDataset` | direct inference and `serve_policy.LocalPolicyServer` |
 | OpenPI physical cameras (`openpi_letterbox_448`) | native RGB export, then OpenPI `resize_with_pad` to 448x448 | client letterboxes to 448x448 RGB (`openpi_request_images`); server checks, never resizes |
 | Pi0.5 (`openpi_letterbox_224`) | native RGB, then the same letterbox to 224x224 | client letterboxes to 224x224 RGB; the Pi0.5 server checks that shape and never resizes |
+| LeRobot Pi0.5 (`lerobot_pi05_native_rgb`) | PiperX export converts native BGR frames to RGB without resizing; LeRobot's model then resizes | local Pi0.5 rollout applies the same native conversion after the training mask; the same LeRobot model owns its 224x224 resize |
 
 Standard images use OpenCV INTER_AREA, explicit BGR/RGB conversion, float32
 division by 255, CHW layout, and optional mean-channel grayscale. ALOHA's legacy

@@ -7,9 +7,11 @@
     python scripts/setup/tune_masking.py end_effector --live
 
 Each camera is shown at the policy resolution with the mask dimmed and its polygons
-outlined; the selected polygon is highlighted. Keys:
+outlined; the selected side is drawn thicker. Keys:
 
     [ ]      previous / next projected polygon of the strategy
+    e        select the next side of the polygon
+    i o      move the selected side inward / outward (both end corners together)
     c        select the whole polygon, then each corner in turn
     x X      move the selection along -x / +x (metres, in the polygon's frame); y Y and z Z likewise
     > <      grow / shrink the selected polygon about its centre
@@ -115,6 +117,10 @@ def handle_key(key, tuner, source, output):
         tuner.select_operation(-1 if character == '[' else 1)
     elif character == 'c':
         tuner.select_corner()
+    elif character == 'e':
+        tuner.select_edge()
+    elif character in 'io':
+        tuner.move_edge(1 if character == 'i' else -1)
     elif character.lower() in ('x', 'y', 'z'):
         tuner.move(character.lower(), 1 if character.isupper() else -1)
     elif character in '<>':

@@ -33,7 +33,7 @@ definitions:
       camera: overhead
       frame: wrist
       arm: self
-      corners: [[-0.15, -0.15, -0.1], [0.1, -0.15, -0.1], [0.1, 0.6, -0.1], [-0.35, 0.6, -0.1]]
+      corners: [[-0.15, -0.15, -0.1], [0.1, -0.15, -0.1], [0.1, 5.9, -0.1], [-0.35, 5.9, -0.1]]
   # Wrist views: three rectangles around the other arm's end effector.
   other_arm_side: &other_arm_side
     project:
@@ -59,7 +59,7 @@ definitions:
       camera: wrist
       frame: base
       arm: self
-      corners: [[0.7, 0, -0.25], [0.7, 1, -0.25], [0.7, 1, 0.5], [0.7, 0, 0.5]]
+      corners: [[0.7, 0, -0.25], [0.7, 1, -0.25], [0.7, 1, 0.5], [0.7, 2, 0.5]]
   overhead_top_quarter: &overhead_top_quarter
     region: {camera: overhead, x: [0, 1], y: [0, 0.25]}
   overhead_left_columns: &overhead_left_columns

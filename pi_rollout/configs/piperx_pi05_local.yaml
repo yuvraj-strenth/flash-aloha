@@ -1,0 +1,13 @@
+# Local 50-action checkpoint: 10 executed steps plus 40 overlap steps (~667 ms) at 60 Hz.
+schema_version: 1
+task: piperx_single
+execution:
+  chunk_steps: 10
+  first_chunk_steps: 10
+  async_inference: true
+  overlap_steps: 40
+blending:
+  method: sigmoid
+  steps: 5
+rtc:
+  enabled: false

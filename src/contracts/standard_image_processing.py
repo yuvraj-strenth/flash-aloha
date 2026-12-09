@@ -95,6 +95,19 @@ def image_to_chw(image, spec=ImageSpec(), *, source_color="BGR"):
     return np.ascontiguousarray(result)
 
 
+LEROBOT_PI05_NATIVE_RGB = "lerobot_pi05_native_rgb"
+
+
+def lerobot_pi05_native_rgb(image):
+    """Native RGB pixels exported for LeRobot Pi0.5; its model owns letterboxing."""
+    return prepare_image(image, ImageSpec(color="RGB"), source_color="BGR")
+
+
+def lerobot_pi05_native_chw(image):
+    """The same native RGB pixels as float CHW in [0, 1] for LeRobot inference."""
+    return image_to_chw(image, ImageSpec(color="RGB"), source_color="BGR")
+
+
 def inference_images(image_dict, *, camera_names=None, is_double_arm=False,
                      aloha=False, grayscale=False, normalize_resnet=False,
                      image_history_buffer=None, device="cuda"):

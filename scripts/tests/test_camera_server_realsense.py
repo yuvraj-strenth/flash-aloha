@@ -1,5 +1,9 @@
 from pathlib import Path
 import struct
+import sys
+import threading
+import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -18,6 +22,17 @@ def test_config_maps_top_and_wrist_to_the_existing_stream_names(tmp_path):
     assert by_role['top'] == {'role': 'top', 'serial': '111', 'stream': 'overhead'}
     assert by_role['wrist'] == {'role': 'wrist', 'serial': '222', 'stream': 'left'}
     assert fps == 30
+
+
+def test_wrist_rate_can_differ_from_overhead_rate(tmp_path):
+    path = tmp_path / 'cam_config.yaml'
+    path.write_text('cameras:\n  top: "111"\n  wrist: "222"\nfps: 60\ncamera_fps:\n  wrist: 30\n')
+    specs, fps = load_cam_config(path)
+    assert fps == 60
+    assert specs[0] == {'role': 'top', 'serial': '111', 'stream': 'overhead'}
+    assert specs[1] == {'role': 'wrist', 'serial': '222', 'stream': 'left', 'fps': 30}
+    assert serial_for_camera('video_overhead', path) == ('111', 60)
+    assert serial_for_camera('video_left', path) == ('222', 30)
 
 
 def test_calibration_opens_overhead_and_left_at_640x480(tmp_path):
@@ -126,3 +141,55 @@ def test_publish_captured_frame_allows_no_robologger():
         Path('/dev/shm', f'{shm_name}.clock.json').unlink(missing_ok=True)
     assert number == 11
     assert stamp == pytest.approx(22.5)
+
+
+@pytest.mark.parametrize('failure', [
+    "Frame didn't arrive within 500",
+    'wait_for_frames cannot be called before start()',
+    'Camera disconnected',
+])
+def test_publisher_only_retries_frame_timeouts_and_cleans_up(monkeypatch, failure):
+    from camera_utils import camera_server, camera_server_realsense as server
+
+    stop = threading.Event()
+    published = []
+    cleaned = []
+    calls = []
+    frame = SimpleNamespace(
+        get_timestamp=lambda: time.time() * 1000,
+        get_frame_timestamp_domain=lambda: 'global_time',
+        get_data=lambda: np.zeros((2, 2, 3), dtype=np.uint8),
+        get_frame_number=lambda: 1,
+    )
+
+    def wait_for_frames(timeout):
+        calls.append(timeout)
+        if len(calls) == 1:
+            raise RuntimeError(failure)
+        # A fatal error must not turn into a retry loop; one timeout may recover.
+        stop.set()
+        return SimpleNamespace(get_color_frame=lambda: frame)
+
+    def stop_pipeline():
+        cleaned.append('pipeline')
+        raise RuntimeError('stop() cannot be called before start()')
+
+    pipeline = SimpleNamespace(wait_for_frames=wait_for_frames, stop=stop_pipeline)
+    buffer = SimpleNamespace(shm_name='fake', cleanup=lambda: cleaned.append('buffer'))
+    monkeypatch.setitem(sys.modules, 'pyrealsense2', SimpleNamespace())
+    monkeypatch.setattr(server, '_start_color_pipeline', lambda *args: (pipeline, False))
+    monkeypatch.setattr(camera_server, 'SharedFrameBuffer', lambda *args: buffer)
+    monkeypatch.setattr(server, 'publish_captured_frame', lambda *args, **kwargs: published.append(args[2]))
+    spec = {'role': 'wrist', 'serial': '222', 'stream': 'left'}
+
+    if failure.startswith("Frame didn't arrive"):
+        server._publish_loop(spec, 2, 2, 30, stop, use_robologger=False)
+        assert len(calls) == 2
+        assert len(published) == 1
+    else:
+        with pytest.raises(RuntimeError, match='wrist .*222.*color stream failed') as error:
+            server._publish_loop(spec, 2, 2, 30, stop, use_robologger=False)
+        assert str(error.value.__cause__) == failure
+        assert len(calls) == 1
+        assert not published
+    assert cleaned == ['pipeline', 'buffer']

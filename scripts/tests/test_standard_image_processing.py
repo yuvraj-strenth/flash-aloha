@@ -19,6 +19,16 @@ from policy import training_utils
 from inference import serve_policy
 
 
+def test_lerobot_pi05_native_rgb_training_inference_parity():
+    rng = np.random.default_rng(505)
+    bgr = rng.integers(0, 256, (480, 640, 3), dtype=np.uint8)
+    training_rgb = images.lerobot_pi05_native_rgb(bgr)
+    inference_chw = images.lerobot_pi05_native_chw(bgr)
+    np.testing.assert_array_equal(training_rgb, cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+    np.testing.assert_array_equal(inference_chw, training_rgb.transpose(2, 0, 1).astype(np.float32) / 255)
+    assert training_rgb.shape == (480, 640, 3)  # Pi0.5 resizes inside the same model in both paths.
+
+
 @pytest.mark.parametrize("compressed", [False, True])
 @pytest.mark.parametrize("aloha", [False, True])
 @pytest.mark.parametrize("grayscale", [False, True])

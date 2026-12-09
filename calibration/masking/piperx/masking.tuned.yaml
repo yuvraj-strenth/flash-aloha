@@ -1,0 +1,160 @@
+# Tuned from masking.tuned.yaml with scripts/setup/tune_masking.py (strategy end_effector).
+calibration:
+  image_size:
+  - 640
+  - 480
+  urdf: ../../urdf/agx_arm_urdf/piper_x_with_gripper.urdf
+  links:
+    wrist: link6
+    end_effector: gripper_base
+  joints_per_arm: 6
+  overhead_camera:
+    name: video_overhead
+    intrinsics: video_overhead_intri_imgs/video_overhead_intrinsics.npy
+  arms:
+    left:
+      wrist_camera: video_left
+      intrinsics: video_left_intri_imgs/video_left_intrinsics.npy
+      camera_on_end_effector: robot_video_left_hand/video_left_ee_to_camera.npy
+      base_in_overhead: head-to-robot_video_left_hand/head_to_robot_base.npz
+      mirror_y: true
+strategies:
+  end_effector:
+  - &id001
+    project:
+      camera: overhead
+      frame: wrist
+      arm: self
+      corners:
+      - - -0.725
+        - -0.125
+        - -0.1
+      - - 0.025
+        - -0.125
+        - -0.1
+      - - 0.015
+        - 0.19
+        - -0.1
+      - - -0.725
+        - 0.19
+        - -0.1
+  - &id002
+    project:
+      camera: wrist
+      frame: end_effector
+      arm: other
+      corners:
+      - - -0.1
+        - -0.6
+        - -0.1
+      - - -0.1
+        - 0.1
+        - -0.1
+      - - -0.1
+        - 0.1
+        - 0.2
+      - - -0.1
+        - -0.6
+        - 0.2
+  - &id003
+    project:
+      camera: wrist
+      frame: end_effector
+      arm: other
+      corners:
+      - - -0.4
+        - 0.1
+        - 0.2
+      - - -0.1
+        - 0.1
+        - 0.2
+      - - -0.1
+        - -0.6
+        - 0.2
+      - - -0.4
+        - -0.6
+        - 0.2
+  - &id004
+    project:
+      camera: wrist
+      frame: end_effector
+      arm: other
+      corners:
+      - - -0.4
+        - 0.1
+        - -0.3
+      - - -0.1
+        - 0.1
+        - -0.1
+      - - -0.1
+        - -0.6
+        - -0.1
+      - - -0.4
+        - -0.6
+        - -0.3
+  end_effector_and_prioproceptive:
+  - *id001
+  - *id002
+  - *id003
+  - *id004
+  - &id007
+    zero: proprioception
+  moving_block:
+  - &id005
+    project:
+      camera: wrist
+      frame: base
+      arm: self
+      corners:
+      - - 0.7
+        - 0
+        - -0.25
+      - - 0.7
+        - 1
+        - -0.25
+      - - 0.7
+        - 1
+        - 0.5
+      - - 0.7
+        - 2
+        - 0.5
+  - &id006
+    region:
+      camera: overhead
+      x:
+      - 0
+      - 1
+      y:
+      - 0
+      - 0.25
+  prioproceptive_and_moving_block:
+  - *id005
+  - *id006
+  - *id007
+  prioproceptive:
+  - *id007
+  arm_cameras:
+  - blank: wrist
+  arm_cameras_and_prioproceptive:
+  - blank: wrist
+  - *id007
+  overhead_left_90px:
+  - &id008
+    region:
+      camera: overhead
+      x:
+      - 0
+      - 0.28125
+      y:
+      - 0
+      - 1
+  left_right_overhead:
+  - *id008
+  - region:
+      camera: overhead
+      x:
+      - 0.734375
+      - 1
+      y:
+      - 0
+      - 1

@@ -61,7 +61,9 @@ kinematics of the arm's joints. Lens distortion is not applied to masks.
 `python scripts/setup/tune_masking.py STRATEGY --episode EPISODE` shows every camera of a
 recorded episode with the strategy's masks and lets you move, resize and reshape its
 polygons with the keyboard (`--live` does the same on live cameras with hand-guided ARX
-arms, operator-run). Saving writes a complete config beside this one
+arms, operator-run). Press `e` to cycle through sides (the selected side has a thicker
+outline), then `i` to move it inward or `o` to move it outward. Both end corners move
+together; `+` and `-` adjust the step. Saving writes a complete config beside this one
 (`masking.tuned.yaml`): select it with `FLASH_ALOHA_MASKING_CONFIG`, or replace
 `masking.yaml` with it. Editing `masking.yaml` by hand is equivalent.
 

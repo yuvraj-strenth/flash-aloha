@@ -1,7 +1,7 @@
 """Interactive adjustment of a masking strategy's projected polygons (no robot or camera code here).
 
-``MaskTuner`` holds one strategy of the masking config, lets a caller move or scale the
-corners of its ``project`` operations, renders the result over camera frames, and writes a
+``MaskTuner`` holds one strategy of the masking config, lets a caller move sides or
+corners and scale its ``project`` operations, renders the result over camera frames, and writes a
 complete masking config with the tuned corners. ``scripts/setup/tune_masking.py`` drives it
 from a recorded episode or from live cameras.
 """
@@ -30,6 +30,7 @@ class MaskTuner:
         self._source_projects = deepcopy(self.projects)  # as written in the source file, to find them again
         self._loaded = deepcopy(self.projects)
         self.operation, self.corner, self.step = 0, None, float(step)  # corner None: the whole polygon
+        self.edge = None
 
     # --- selection and edits ----------------------------------------------------------------
 
@@ -40,17 +41,48 @@ class MaskTuner:
     def select_operation(self, offset):
         self.operation = (self.operation + offset) % len(self.projects)
         self.corner = None
+        self.edge = None
 
     def select_corner(self):
         """Cycle: whole polygon, then each corner in turn."""
+        self.edge = None
         count = len(self.selected['corners'])
         self.corner = 0 if self.corner is None else (None if self.corner + 1 >= count else self.corner + 1)
 
+    def select_edge(self):
+        """Cycle through the polygon's sides, each joining two consecutive corners."""
+        self.corner = None
+        self.edge = 0 if self.edge is None else (self.edge + 1) % len(self.selected['corners'])
+
     def move(self, axis, steps):
-        """Shift the selected corner, or every corner, by ``steps`` * step metres along x, y or z."""
-        targets = self.selected['corners'] if self.corner is None else [self.selected['corners'][self.corner]]
-        for corner in targets:
+        """Shift the selected side, corner or whole polygon along x, y or z."""
+        corners = self.selected['corners']
+        indices = range(len(corners)) if self.corner is None else [self.corner]
+        if self.edge is not None:
+            indices = [self.edge, (self.edge + 1) % len(corners)]
+        for index in indices:
+            corner = corners[index]
             corner[AXES[axis]] = round(float(corner[AXES[axis]]) + steps * self.step, 6)
+
+    def move_edge(self, steps):
+        """Move the selected side perpendicular to itself; positive steps go inward."""
+        if self.edge is None:
+            return
+        corners = np.asarray(self.selected['corners'], dtype=float)
+        indices = [self.edge, (self.edge + 1) % len(corners)]
+        start, end = corners[indices]
+        tangent = end - start
+        squared_length = np.dot(tangent, tangent)
+        if squared_length < 1e-12:
+            return
+        toward_centre = corners.mean(axis=0) - (start + end) / 2
+        inward = toward_centre - tangent * np.dot(toward_centre, tangent) / squared_length
+        distance = np.linalg.norm(inward)
+        if distance < 1e-12:
+            return
+        offset = inward / distance * steps * self.step
+        for index in indices:
+            self.selected['corners'][index][:] = np.round(corners[index] + offset, 6).tolist()
 
     def scale(self, factor):
         """Scale the selected polygon about its centroid."""
@@ -75,6 +107,8 @@ class MaskTuner:
     def describe(self):
         project = self.selected
         target = 'all corners' if self.corner is None else f'corner {self.corner} {project["corners"][self.corner]}'
+        if self.edge is not None:
+            target = f'side {self.edge + 1}/{len(project["corners"])} (i inward / o outward)'
         return (f'{self.strategy}  op {self.operation + 1}/{len(self.projects)}: {project["camera"]} camera, '
                 f'{project["frame"]} of {project["arm"]} arm  |  {target}  |  step {self.step * 100:.1f} cm'
                 + ('  |  unsaved changes' if self.changed else ''))
@@ -92,6 +126,9 @@ class MaskTuner:
                 for points in self.masker._project_operation(project, qpos, size).get(name, []):
                     points = np.clip(points, -10 * size[0], 10 * size[0]) * scale
                     cv2.polylines(view, [points.reshape(-1, 1, 2)], True, SELECTED if active else OTHER, 2 if active else 1)
+                    if active and self.edge is not None:
+                        start, end = points[[self.edge, (self.edge + 1) % len(points)]]
+                        cv2.line(view, tuple(start), tuple(end), SELECTED, 6)
                     if active and self.corner is not None:
                         x, y = points[self.corner]
                         cv2.drawMarker(view, (int(x), int(y)), SELECTED, cv2.MARKER_TILTED_CROSS, 14, 2)
@@ -135,4 +172,6 @@ class MaskTuner:
                           + yaml.safe_dump(document, sort_keys=False))
         load_masking_config(output)  # the written file must be a valid masking config
         self._loaded = deepcopy(self.projects)
+        if output == self.source:
+            self._source_projects = deepcopy(self.projects)
         return output

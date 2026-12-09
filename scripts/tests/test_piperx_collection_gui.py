@@ -172,7 +172,7 @@ def test_camera_shm_source_reads_real_shm_and_strips_video_prefix():
 def test_resolve_gui_config_defaults_and_overrides():
     cfg = resolve_gui_config([])
     assert cfg.task_name == 'piperx_single'
-    assert cfg.can_interface == 'can4'
+    assert cfg.can_interface == 'can0'
     assert cfg.role == 'left'
     assert cfg.cameras == ('video_overhead', 'video_left')
     assert cfg.window_sec == pytest.approx(15.0)
@@ -186,7 +186,7 @@ def test_resolve_gui_config_defaults_and_overrides():
 def test_piperx_joint_stream_task_config_resolution():
     args = joint_stream.build_parser().parse_args(['--task-config', 'piperx_single'])
     role, model, can_interface, hz = joint_stream.resolve_stream_target(args)
-    assert (role, model, can_interface, hz) == ('left', 'PiperX', 'can4', 100.0)
+    assert (role, model, can_interface, hz) == ('left', 'PiperX', 'can0', 60.0)
 
 
 @pytest.mark.parametrize('args', [

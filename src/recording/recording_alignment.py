@@ -91,7 +91,7 @@ def audit_episode_data(directory, *, limits=None):
             if not len(rows) or [r['video_frame'] for r in rows] != list(range(len(rows))):
                 raise ValueError('missing/non-contiguous frame indices')
             group = zarr.open_group(str(directory / f'{name}.zarr'), mode='r')
-            if len(group['main_timestamps']) != len(rows):
+            if group['main_timestamps'].shape[0] != len(rows):
                 raise ValueError('sidecar/video timestamp count mismatch')
             for times in (capture, ready):
                 if not np.isfinite(times).all() or np.any(np.diff(times) <= 0):

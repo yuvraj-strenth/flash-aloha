@@ -151,7 +151,7 @@ def load_camera_timestamps(directory, name, group, *, timestamp_key=None):
         if [row['video_frame'] for row in rows] != list(range(len(rows))):
             raise CameraTimingError(f'{name}: non-contiguous video timing indices')
         stamps = np.asarray([row.get('capture_timestamp') for row in rows], dtype=np.float64)
-        if len(stamps) != len(group['main_timestamps']):
+        if len(stamps) != group['main_timestamps'].shape[0]:
             raise CameraTimingError(f'{name}: sidecar/video timestamp count mismatch')
     else:
         key = timestamp_key or ('main_timestamps' if 'main_timestamps' in group else 'timestamps')
@@ -172,12 +172,12 @@ def selected_frame_indices(directory, name, control, *, sample_indices=None):
     """
     if 'camera_observation' not in control:
         return None
-    count = len(control['timestamps'])
+    count = control['timestamps'].shape[0]
     samples = np.arange(count) if sample_indices is None else np.asarray(sample_indices, dtype=int)
     try:
         group = control[f'camera_observation/{name}']
         for field in ('frame_number', 'capture_timestamp', 'consumer_received_timestamp'):
-            if len(group[field]) != count:
+            if group[field].shape[0] != count:
                 raise CameraTimingError(f'{name}: incomplete camera references')
         numbers = np.asarray(group['frame_number'])[samples]
         stamps = np.asarray(group['capture_timestamp'])[samples]

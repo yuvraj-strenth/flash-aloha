@@ -7,6 +7,9 @@ pipeline from `src/openpi/training/config.py` and `src/openpi/training/data_load
 Usage
 Single GPU:
   python scripts/train_pytorch.py <config_name> --exp_name <run_name> --save_interval <interval>
+Expert-only fine-tuning (requires a converted pretrained PyTorch checkpoint):
+  python scripts/train_pytorch.py <config_name> --exp-name <run_name> \
+    --pytorch-train-expert-only --pytorch-weight-path /path/to/pretrained/checkpoint
   Example:
   python scripts/train_pytorch.py debug --exp_name pytorch_ddp_test
   python scripts/train_pytorch.py debug --exp_name pytorch_ddp_test --resume  # Resume from latest checkpoint
@@ -137,13 +140,12 @@ def get_model_state_dict(model):
     )
 
 
-def get_model_parameters(model):
-    """Get parameters from model, handling DDP wrapper."""
-    return (
-        model.module.parameters()
-        if isinstance(model, torch.nn.parallel.DistributedDataParallel)
-        else model.parameters()
-    )
+def get_model_parameters(model, *, train_expert_only: bool = False):
+    """Select trainable parameters, optionally freezing the vision-language backbone."""
+    model = model.module if isinstance(model, torch.nn.parallel.DistributedDataParallel) else model
+    if train_expert_only:
+        model.paligemma_with_expert.paligemma.requires_grad_(requires_grad=False)
+    return [parameter for parameter in model.parameters() if parameter.requires_grad]
 
 
 def save_checkpoint(model, optimizer, global_step, config, is_main, data_config):
@@ -328,7 +330,13 @@ def train_loop(config: _config.TrainConfig):
                 raise FileNotFoundError(f"No valid checkpoints found in {exp_checkpoint_dir} for resume")
         else:
             raise FileNotFoundError(f"Experiment checkpoint directory {exp_checkpoint_dir} does not exist for resume")
-    elif config.overwrite and config.checkpoint_dir.exists():
+    if config.pytorch_train_expert_only and not resuming and not config.pytorch_weight_path:
+        raise ValueError(
+            "Expert-only fine-tuning requires --pytorch-weight-path pointing to a pretrained "
+            "PyTorch checkpoint, or --resume with an existing expert-only run."
+        )
+
+    if not config.resume and config.overwrite and config.checkpoint_dir.exists():
         shutil.rmtree(config.checkpoint_dir)
         logging.info(f"Overwriting checkpoint directory: {config.checkpoint_dir}")
 
@@ -407,6 +415,13 @@ def train_loop(config: _config.TrainConfig):
         object.__setattr__(model_cfg, "dtype", config.pytorch_training_precision)
 
     model = openpi.models_pytorch.pi0_pytorch.PI0Pytorch(model_cfg).to(device)
+    trainable_parameters = get_model_parameters(model, train_expert_only=config.pytorch_train_expert_only)
+    logging.info(
+        "Training mode: %s; trainable parameters: %s / %s",
+        "action expert and projections" if config.pytorch_train_expert_only else "full model",
+        sum(parameter.numel() for parameter in trainable_parameters),
+        sum(parameter.numel() for parameter in model.parameters()),
+    )
 
     if hasattr(model, "gradient_checkpointing_enable"):
         enable_gradient_checkpointing = True
@@ -456,7 +471,7 @@ def train_loop(config: _config.TrainConfig):
 
     # Create optimizer with config parameters
     optim = torch.optim.AdamW(
-        model.parameters(),
+        trainable_parameters,
         lr=peak_lr,
         betas=(config.optimizer.b1, config.optimizer.b2),
         eps=config.optimizer.eps,
@@ -543,7 +558,9 @@ def train_loop(config: _config.TrainConfig):
                 log_memory_usage(device, global_step, "after_backward")
 
             # Gradient clipping
-            grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=config.optimizer.clip_gradient_norm)
+            grad_norm = torch.nn.utils.clip_grad_norm_(
+                trainable_parameters, max_norm=config.optimizer.clip_gradient_norm
+            )
 
             # Optimizer step
             optim.step()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Smoothed Pi0.5 remote rollout runner (chunk blending, RTC blending, temporal aggregation, action interpolation).
+"""Smoothed local and remote Pi0.5 rollout runner.
 
-Reuses the protected capture, image-contract, transport, and recording modules
+Reuses the shared capture, image-contract, transport, and recording modules
 from ``src/`` while keeping all new Pi0.5 smoothing logic under ``pi_rollout/``.
 """
 from __future__ import annotations
@@ -21,7 +21,8 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"
-for path in (str(REPO_ROOT), str(SRC_ROOT)):
+KDL_ROOT = SRC_ROOT / "kdl_parser" / "kdl_parser_py"
+for path in (str(REPO_ROOT), str(SRC_ROOT), str(KDL_ROOT)):
     if path not in sys.path:
         sys.path.insert(0, path)
 
@@ -121,7 +122,7 @@ def _apply_chunk_blending(
 
 
 class SmoothedPolicySession:
-    """Remote Pi0.5 session with chunk blending, RTC blending, and temporal aggregation."""
+    """Pi0.5 session with chunk blending, RTC blending, and temporal aggregation."""
 
     def __init__(
         self,
@@ -190,6 +191,8 @@ class SmoothedPolicySession:
         self.generation += 1
         if self.worker:
             self.worker.reset()
+        if hasattr(self.runtime, "reset"):
+            self.runtime.reset()
         if self.aggregator:
             self.aggregator.reset()
         self.actions = None
@@ -231,9 +234,13 @@ class SmoothedPolicySession:
         )
 
     def _policy_inputs(self, observation) -> tuple[dict[str, np.ndarray], np.ndarray]:
-        if self.masker is None:
-            return observation.images, observation.qpos
-        return self.masker.mask(observation.images, observation.qpos)
+        images, qpos = (
+            (observation.images, observation.qpos)
+            if self.masker is None else self.masker.mask(observation.images, observation.qpos)
+        )
+        if hasattr(self.runtime, "policy_inputs"):
+            images = self.runtime.policy_inputs(observation, images)
+        return images, qpos
 
     def tick(self, observe, prompt: str) -> np.ndarray | None:
         if self.temporal_agg:
@@ -457,6 +464,9 @@ def load_pi05_args(config_path: str | Path, cli_args: argparse.Namespace) -> arg
         if getattr(cli_args, "masking_config", None) is not None
         else smooth_cfg.get("masking_config")
     )
+    if getattr(cli_args, "local_checkpoint", None):
+        masking_strategy = masking_strategy or "end_effector"
+        masking_config = masking_config or str(REPO_ROOT / "calibration/masking/piperx/masking.tuned.yaml")
     rtc_enabled = bool(cli_args.rtc if cli_args.rtc is not None else rtc_cfg.get("enabled", True))
     if temporal_agg and rtc_enabled:
         raise ValueError("Disable rtc when using temporal_agg")
@@ -507,17 +517,30 @@ def load_pi05_args(config_path: str | Path, cli_args: argparse.Namespace) -> arg
         action_interp=action_interp,
         masking_strategy=masking_strategy,
         masking_config=masking_config,
+        local_checkpoint=getattr(cli_args, "local_checkpoint", None),
+        checkpoint_fps=getattr(cli_args, "checkpoint_fps", None),
+        device=getattr(cli_args, "device", "cuda"),
         start_position_path=cli_args.start_position_path,
     )
 
 
 def run_dry_run(args: argparse.Namespace) -> None:
     """Exercise smoothed Pi0.5 scheduling against recorded episodes without hardware."""
-    client = WebsocketOpenPIClient(args.remote_host, args.remote_port, args.api_key)
+    if args.local_checkpoint:
+        from pi_rollout.local_pi05 import LocalPi05Runtime
+        runtime = LocalPi05Runtime(args)
+        client = runtime.client
+    else:
+        client = WebsocketOpenPIClient(args.remote_host, args.remote_port, args.api_key)
+        runtime = PolicyRuntime(args, client)
     session = None
     try:
-        runtime = PolicyRuntime(args, client)
-        paths = discover_episodes(args.dry_run_dataset_dir or runtime.task["dataset_dir"], args.fps)
+        directory = args.dry_run_dataset_dir or runtime.task["dataset_dir"]
+        if args.local_checkpoint:
+            from pi_rollout.local_pi05 import discover_local_raw_episodes
+            paths = discover_local_raw_episodes(directory, args.fps)
+        else:
+            paths = discover_episodes(directory, args.fps)
         session = SmoothedPolicySession(
             runtime,
             blending_method=args.blending_method,
@@ -532,9 +555,28 @@ def run_dry_run(args: argparse.Namespace) -> None:
             session.reset()
             with open_episode(path) as data:
                 rows = read_robot_array(data, "observations/qpos", runtime.action_dim)
+                velocities = (
+                    read_robot_array(data, "observations/qvel", runtime.action_dim)
+                    if args.local_checkpoint else None
+                )
+                if args.local_checkpoint:
+                    warm = SimpleNamespace(
+                        qpos=rows[0], qvel=velocities[0],
+                        images=data.frame_bundle(0, runtime.cameras),
+                    )
+                    warm_images, warm_qpos = session._policy_inputs(warm)
+                    warm_prompt = str(row_metadata(data, 0).get("openpi_prompt", args.prompt))
+                    for index in range(args.live_startup_warmup_steps):
+                        runtime.query(client, warm_images, warm_qpos, warm_prompt,
+                                      query_index=index, rtc_metadata={})
+                    session.reset()
                 for row in range(min(len(rows), args.async_dry_run_steps)):
                     def observe():
-                        return SimpleNamespace(qpos=rows[row], images=data.frame_bundle(row, runtime.cameras))
+                        return SimpleNamespace(
+                            qpos=rows[row],
+                            qvel=None if velocities is None else velocities[row],
+                            images=data.frame_bundle(row, runtime.cameras),
+                        )
 
                     action = session.tick(
                         observe, str(row_metadata(data, row).get("openpi_prompt", args.prompt))
@@ -551,7 +593,8 @@ def run_dry_run(args: argparse.Namespace) -> None:
     finally:
         if session:
             session.close()
-        client._ws.close()
+        if not args.local_checkpoint:
+            client._ws.close()
 
 
 def run_live(args: argparse.Namespace) -> None:
@@ -599,19 +642,33 @@ def run_live(args: argparse.Namespace) -> None:
 
     with ExitStack() as cleanup:
         cleanup.callback(input_stop.set)
-        client = WebsocketOpenPIClient(args.remote_host, args.remote_port, args.api_key)
-        cleanup.callback(client._ws.close)
-        policy = PolicyRuntime(args, client)
+        if args.local_checkpoint:
+            from pi_rollout.local_pi05 import LocalPi05Runtime
+
+            policy = LocalPi05Runtime(args)
+            client = policy.client
+            if args.async_inference and args.live_startup_warmup_steps < 2:
+                raise ValueError("Local async rollout needs at least two warm-up queries")
+        else:
+            client = WebsocketOpenPIClient(args.remote_host, args.remote_port, args.api_key)
+            cleanup.callback(client._ws.close)
+            policy = PolicyRuntime(args, client)
         robot = args._yaml_task.as_dict()["robot"]
         hardware = HardwareRuntime(build_arms(robot))
-        hardware.require_policy(client.server_metadata)
+        hardware.require_policy(
+            policy.hardware_metadata if args.local_checkpoint else client.server_metadata
+        )
         if hardware.action_dim != policy.action_dim:
             raise ValueError("Policy dimensions differ from configured hardware")
-        start, start_options = resolve_start_action(args, policy.task["task_name"], robot["type"], hardware)
+        if args.local_checkpoint:
+            start, start_options = None, {}
+        else:
+            start, start_options = resolve_start_action(args, policy.task["task_name"], robot["type"], hardware)
         if robot["type"] == "rebot":
             from hardware.backends.rebot import START_GRIPPER_STEP_RAD
             start_options = {**start_options, "max_gripper_step": START_GRIPPER_STEP_RAD}
-        validate_start_action(hardware, start)
+        if start is not None:
+            validate_start_action(hardware, start)
         session = SmoothedPolicySession(
             policy,
             blending_method=args.blending_method,
@@ -661,27 +718,46 @@ def run_live(args: argparse.Namespace) -> None:
             home_requested=home_requested,
         ):
             arms.connect_and_hold()
-            validate_start_action(hardware, start)
-            direct.move_to_start_action(arms, {}, start, execution_dt=dt, is_double_arm=dual, **start_options)
-            hold = capture().qpos.copy()
+            if args.local_checkpoint:
+                # The operator approved the measured PiperX pose as this run's start pose.
+                start = arms.last_target.reshape(1, -1).copy()
+                validate_start_action(hardware, start)
+                hold = start[0].copy()
+                print("[Pi0.5] Using the current measured PiperX pose as the start pose")
+            else:
+                validate_start_action(hardware, start)
+                direct.move_to_start_action(arms, {}, start, execution_dt=dt, is_double_arm=dual, **start_options)
+                hold = capture().qpos.copy()
             with direct.idle_hold(arms):
                 warm = capture()
+                warm_images, warm_qpos = (
+                    session._policy_inputs(warm)
+                    if args.local_checkpoint else (warm.images, warm.qpos)
+                )
+                warm_checks = 0
+
+                def check_warm_timing(timing):
+                    nonlocal warm_checks
+                    warm_checks += 1
+                    # The first local query initializes CUDA; validate the next one.
+                    if not args.local_checkpoint or warm_checks > 1:
+                        policy_chunks.validate_overlap_budget(
+                            args.fps, args.async_prefetch_steps, timing["query_total"] * 1000
+                        )
+
                 warm_up(
                     lambda index: policy.query(
-                        client, warm.images, warm.qpos, args.prompt,
+                        client, warm_images, warm_qpos, args.prompt,
                         query_index=index, rtc_metadata=policy.rtc_metadata(),
                     )[1],
                     args.live_startup_warmup_steps,
-                    check=(
-                        lambda timing: policy_chunks.validate_overlap_budget(
-                            args.fps, args.async_prefetch_steps, timing["query_total"] * 1000
-                        )
-                    )
-                    if args.async_inference
-                    else None,
+                    check=check_warm_timing if args.async_inference else None,
                 )
             threading.Thread(target=read_keys, daemon=True, name="pi05-rollout-controls").start()
-            print("[Pi0.5] Ready. c: start/pause, s: success, f: failure, r: reset, q: quit")
+            if args.local_checkpoint:
+                print("[Pi0.5] Ready. c: start/pause, s/f: finish, q: quit; r resets between episodes")
+            else:
+                print("[Pi0.5] Ready. c: start/pause, s: success, f: failure, r: reset, q: quit")
             for rollout_index in range(args.num_rollouts):
                 if rollout_index:
                     while True:
@@ -696,7 +772,7 @@ def run_live(args: argparse.Namespace) -> None:
                     direct.return_to_start_with_open_grippers(
                         arms, {}, start, execution_dt=dt, is_double_arm=dual, **start_options
                     )
-                    hold = capture().qpos.copy()
+                    hold = arms.last_target.copy() if args.local_checkpoint else capture().qpos.copy()
                 with direct.idle_hold(arms):
                     capture_gc.collect_idle()
                     session.reset()
@@ -741,7 +817,13 @@ def run_live(args: argparse.Namespace) -> None:
                         break
                     if key == "c":
                         paused = not paused
-                        if recorder:
+                        if args.local_checkpoint:
+                            # Keep the last target refreshed while inference and recording drain.
+                            with direct.idle_hold(arms):
+                                session.reset()
+                                if recorder:
+                                    (recorder.pause if paused else recorder.resume)(2)
+                        elif recorder:
                             (recorder.pause if paused else recorder.resume)(2)
                     if paused:
                         arms.submit(hold)
@@ -753,7 +835,11 @@ def run_live(args: argparse.Namespace) -> None:
                             latest_obs = capture()
                             return latest_obs
 
-                        action = session.tick(observe, args.prompt)
+                        if args.local_checkpoint and session.worker is None:
+                            with direct.idle_hold(arms):
+                                action = session.tick(observe, args.prompt)
+                        else:
+                            action = session.tick(observe, args.prompt)
                         if action is None:
                             arms.submit(hold)
                         else:
@@ -770,6 +856,8 @@ def run_live(args: argparse.Namespace) -> None:
                                 f"cmd={float(target[6]):+.4f} measured={measured_gripper:+.4f}"
                             )
                             arms.submit(target)
+                            if args.local_checkpoint:
+                                hold = np.asarray(target).copy()
                             if recorder:
                                 recorder.append_sample(
                                     {**latest_obs.recording_fields(), "commanded_action": target}
@@ -778,10 +866,17 @@ def run_live(args: argparse.Namespace) -> None:
                             executed += 1
                     wait_until_loop_deadline(begin, dt)
                 if recorder and recorder.active_session_id:
-                    recorder.stop_episode(
-                        retained=True,
-                        outputs={"rollout": {"requested": True, "decision": "success" if success else "failure"}},
-                    )
+                    if args.local_checkpoint:
+                        with direct.idle_hold(arms):
+                            recorder.stop_episode(
+                                retained=True,
+                                outputs={"rollout": {"requested": True, "decision": "success" if success else "failure"}},
+                            )
+                    else:
+                        recorder.stop_episode(
+                            retained=True,
+                            outputs={"rollout": {"requested": True, "decision": "success" if success else "failure"}},
+                        )
                 if quit_requested:
                     break
 
@@ -790,10 +885,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--config",
-        default=str(REPO_ROOT / "pi_rollout" / "configs" / "piperx_pi05_remote.yaml"),
+        default=None,
+        help="Rollout YAML; defaults to the local or remote PiperX profile for the selected backend",
     )
     parser.add_argument("--remote-host", default=None)
     parser.add_argument("--remote-port", type=int, default=None)
+    parser.add_argument("--local-checkpoint", default=None, help="Load a LeRobot Pi0.5 checkpoint in this process")
+    parser.add_argument("--checkpoint-fps", type=float, default=None, help="Assert the checkpoint training action rate; does not set rollout FPS")
+    parser.add_argument("--device", default="cuda")
     parser.add_argument("--api-key", default=None)
     parser.add_argument("--prompt", default=None)
     parser.add_argument("--blending-method", choices=BLENDING_METHODS, default=None)
@@ -810,7 +909,7 @@ def main() -> int:
     parser.add_argument(
         "--start-position-path",
         default="calibration/start_position.npz",
-        help="Saved start pose. The default selects calibration/start_positions/<task>.npz when that file exists.",
+        help="Saved start pose for remote mode; local PiperX uses its current measured pose.",
     )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--dry-run-episodes", type=int, default=1)
@@ -818,7 +917,10 @@ def main() -> int:
     parser.add_argument("--dry-run-dataset-dir", default=None)
     cli_args = parser.parse_args()
 
-    args = load_pi05_args(cli_args.config, cli_args)
+    config_path = cli_args.config or REPO_ROOT / "pi_rollout" / "configs" / (
+        "piperx_pi05_local.yaml" if cli_args.local_checkpoint else "piperx_pi05_remote.yaml"
+    )
+    args = load_pi05_args(config_path, cli_args)
     if cli_args.dry_run:
         run_dry_run(args)
     else:
